@@ -215,6 +215,11 @@ function logPanel(id){
 const allDocs = () => DOC_SETS.flatMap(s => DATA[s]);
 const recipientId = d => d.cp || d.holder || '';
 
+
+/* Data centre photograph shown under the search on tracker and register pages */
+const DC_CROP = {keys:'50% 35%', info:'20% 50%', hvptw:'80% 40%', lvptw:'35% 60%', sft:'65% 30%', loa:'10% 40%', cp:'90% 55%', ap:'45% 45%', staff:'70% 60%'};
+const dcPhoto = key => `<figure class="photo-band dc-band"><img src="dc-hall.jpg" alt="Data hall with power distribution equipment" loading="lazy" style="object-position:${DC_CROP[key] || 'center'}"></figure>`;
+
 /* ---------- Header, menu, footer ---------- */
 function shell(page, heroHtml, mainHtml){
   const item = (href,label,key) => `<a class="menu-sub-link" href="${U(href)}"${key===page?' aria-current="page"':''}>${label}</a>`;
@@ -252,7 +257,7 @@ function shell(page, heroHtml, mainHtml){
       <div class="foot-col"><h3>Safety documents</h3><a href="${U('hvptw.html')}">HV permit to work</a><a href="${U('lvptw.html')}">LV permit to work</a><a href="${U('sft.html')}">Sanction for test</a><a href="${U('loa.html')}">Limitation of access</a></div>
       <div class="foot-col"><h3>Resources</h3><a href="${U('lv-schematic.html')}">Drawings</a><a href="${U('expired.html')}">Expired documents</a><a href="${U('procedure.html')}">Procedure</a><a href="${U('guide.html')}">System process &amp; application</a><a href="${U('guide-demo-video.html')}">Video 1 · Site set up</a><a href="${U('guide-app-video.html')}">Video 2 · App system &amp; process</a><a href="${U('security.html')}">Cybersecurity &amp; information assurance</a></div>`}
     </div>
-    <p class="foot-legal">© 2012 Powertec Utilities Ltd. Registered in England &amp; Wales, company no. 08117942. Version 12.2. Records require site verification before operational use.</p>
+    <p class="foot-legal">© 2012 Powertec Utilities Ltd. Registered in England &amp; Wales, company no. 08197024. Version 13. Records require site verification before operational use.</p>
   </div></footer>${roleBar()}`;
   wireRoleBar();
   const back = document.getElementById('pageBack');
@@ -324,7 +329,7 @@ function home(){
     <div class="home-system-title">
       <div class="kicker">System and process platform</div>
       <h1 class="mega">Isolation &amp;<br>Safety Document Control</h1>
-      <p class="lead">Asset Isolation Registers…</p>
+      <p class="lead">Keys, locks, lockout boxes and safety documents for the AP office, kept in one record.</p>
     </div>
     ${STAFF ? `<div class="home-expiry-position">${expiryAlert()}${clearanceAlert()}</div>` : ''}
   </div></section>`;
@@ -510,6 +515,7 @@ function tracker(key){
       <thead><tr>${p.cols.map(c=>`<th scope="col">${c[1]}</th>`).join('')}<th scope="col"><span style="position:absolute;left:-9999px">Open record</span></th></tr></thead>
       <tbody id="rows"></tbody>
     </table></div></div>
+    ${dcPhoto(key)}
   </div></section>`;
   shell(key, hero, main);
   let cascadeFilter = null;
@@ -539,6 +545,7 @@ function staffPage(){
   const main = `<section class="block"><div class="wrap">
     ${finderHtml('find', fields, [...new Set(people.map(r => r.status))], people.length, 'staff credentials')}
     <div id="results" hidden><div class="count" id="count"></div><div class="cred-list" id="rows"></div></div>
+    ${dcPhoto('staff')}
   </div></section>`;
   shell('staff', hero, main);
   const box = document.getElementById('results'), list = document.getElementById('rows'), count = document.getElementById('count');
@@ -1597,7 +1604,7 @@ function guidePage(){
     const tiles = GUIDE_NAV.slice(3).map(([h,l,,d],i) => `<a href="${U(h)}"><strong>${l}</strong><span>${d}</span><i>→</i></a>`).join('');
     const main = `<section class="block registers-page"><div class="wrap">
       <div class="launch-grid two">
-        <a class="launch" href="${U('guide-demo-video.html')}"><span class="launch-img" style="background-image:url('induction-demo-poster.jpg')" aria-hidden="true"></span><span class="launch-copy"><span class="launch-tag">Video 1</span><strong>Site set up demo</strong><span class="launch-desc">Cabinets, keys, lockout boxes and drawings</span></span><span class="launch-arrow" aria-hidden="true">→</span></a>
+        <a class="launch" href="${U('guide-demo-video.html')}"><span class="launch-img" style="background-image:url('site-setup-demo-poster.jpg')" aria-hidden="true"></span><span class="launch-copy"><span class="launch-tag">Video 1</span><strong>Site set up demo</strong><span class="launch-desc">Cabinets, keys, lockout boxes and drawings</span></span><span class="launch-arrow" aria-hidden="true">→</span></a>
         <a class="launch" href="${U('guide-app-video.html')}"><span class="launch-img" style="background-image:url('app-system-process-poster.jpg')" aria-hidden="true"></span><span class="launch-copy"><span class="launch-tag">Video 2</span><strong>App system and process</strong><span class="launch-desc">Using the application from request to cancellation</span></span><span class="launch-arrow" aria-hidden="true">→</span></a>
       </div>
       <div class="registers-intro" style="margin-top:34px"><div><div class="eyebrow">Guidance</div><h2>The process in detail</h2><p>Read the sections in order, or go directly to the one you need.</p></div></div>

@@ -15,7 +15,7 @@ All files sit in one folder. There are no sub-folders.
 ## System process and application
 
 The training section (System process and application) uses the same header, menu, footer and `styles.css` as the rest of the site. Its pages start with `guide`, and each holds its
-content in a `<template>` that `app.js` places inside the shared layout. `guide.js` runs the examples on those pages. `guide-demo-video.html` plays Video 1, `induction-demo.mp4`.
+content in a `<template>` that `app.js` places inside the shared layout. `guide.js` runs the examples on those pages. `guide-demo-video.html` plays Video 1, `site-setup-demo.mp4`.
 `guide-app-video.html` plays Video 2, `app-system-process.mp4`. The daily programme takes Power on Requests (POR), Isolation Requests (IR),
 commissioning activities, testing and restrictions, each with a reference, requester and status, and flags overlaps before publishing.
 
