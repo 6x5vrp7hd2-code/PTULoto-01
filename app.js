@@ -1,4 +1,4 @@
-/* Powertec Isolation & Safety Document Control — shared script, Version 11.
+/* Powertec Isolation & Safety Document Control, shared script, Version 12.
    Every page loads this file. It draws the header, menu and footer, then builds the page
    named in <body data-page="...">. Records are initial example records for testing and must be
    replaced with verified site records before operational use.
@@ -227,32 +227,32 @@ function shell(page, heroHtml, mainHtml){
     ${group('Document requests', reqLinks)}
     ${primary('expired.html','Expired documents','expired')}
     ${group('Safety documents', [['hvptw.html','HV permit to work','hvptw'],['lvptw.html','LV permit to work','lvptw'],['sft.html','Sanction for test','sft'],['loa.html','Limitation of access','loa']])}
-    ${group('People', [['ap.html','AP register','ap'],['cp.html','CP register','cp']])}
+    ${group('People', [['ap.html','AP register','ap'],['cp.html','CP register','cp'],['staff.html','Staff credentials (back office)','staff']])}
     ${group('Trackers', [['info.html','Information tracker','info'],['keys.html','Key tracker','keys']])}
     ${group('System resources', [['procedure.html','System procedure','procedure'],['lv-schematic.html','Drawings','schematic']])}
     ${group('System process &amp; application', GUIDE_NAV.map(([h,l,k]) => [h,l,k]))}
     <a class="menu-primary menu-cyber" href="${U('security.html')}"${page==='security'?' aria-current="page"':''}>Cybersecurity &amp; information assurance</a>`;
   document.body.innerHTML = `
-  <header class="site-head${page==='home'?' home-header':''}"><div class="wrap">
+  <header class="site-head"><div class="wrap">
     <a href="${U('index.html')}" aria-label="Powertec Isolation & Safety Document Control home"><span class="brand"><img class="brand-logo" src="logo-stack.png" alt="Powertec"><span class="brand-name">ISOLATION &amp; SAFETY DOCUMENT CONTROL</span></span></a>
     <button class="menu-btn" id="openMenu" aria-label="Open menu" aria-expanded="false" aria-controls="menu">${I.burger}</button>
   </div></header>
   <div class="menu" id="menu" hidden role="dialog" aria-label="Menu">
     <div class="top"><span class="brand"><img class="brand-logo" src="logo-stack.png" alt="Powertec"><span class="brand-name">ISOLATION &amp; SAFETY DOCUMENT CONTROL</span></span><button class="menu-btn" id="closeMenu" aria-label="Close menu">${I.close}</button></div>
     <nav aria-label="Main navigation">${nav}</nav>
-    <p class="note">Powertec Isolation & Safety Document Control · AP office key, lock and safety document control</p>
+    <p class="note">Powertec Isolation and Safety Document Control</p>
   </div>
   ${heroHtml}
   <main>${page === 'home' ? '' : '<div class="wrap universal-back"><button type="button" class="back-nav" id="pageBack" aria-label="Go back to the previous page">← Back</button></div>'}${mainHtml}</main>
   <footer class="site-foot"><div class="wrap">
-    <a class="foot-brand" href="${U('index.html')}"><img src="mark.png" alt=""><span><b>powertec</b></span></a>
+    <a class="foot-brand" href="${U('index.html')}" aria-label="Powertec home page"><img src="logo-stack.png" alt="Powertec"></a>
     <div class="foot-links">${ROLE === 'contractor' ? `<div class="foot-col"><h3>Requests</h3><a href="${U('requests.html')}">My document requests</a><a href="${U('request-new.html')}">New request</a></div>` : `
       <div class="foot-col"><h3>Daily control</h3><a href="${U('programme.html')}">Daily programme</a><a href="${U('clearance.html')}">Clearance deadlines</a><a href="${U('equipment.html')}">Equipment availability</a><a href="${U('requests.html')}">Document requests</a></div>
-      <div class="foot-col"><h3>Registers</h3><a href="${U('keys.html')}">Key tracker</a><a href="${U('info.html')}">Lockout boxes</a><a href="${U('ap.html')}">AP register</a><a href="${U('cp.html')}">CP register</a></div>
+      <div class="foot-col"><h3>Registers</h3><a href="${U('keys.html')}">Key tracker</a><a href="${U('info.html')}">Lockout boxes</a><a href="${U('ap.html')}">AP register</a><a href="${U('cp.html')}">CP register</a><a href="${U('staff.html')}">Staff credentials</a></div>
       <div class="foot-col"><h3>Safety documents</h3><a href="${U('hvptw.html')}">HV permit to work</a><a href="${U('lvptw.html')}">LV permit to work</a><a href="${U('sft.html')}">Sanction for test</a><a href="${U('loa.html')}">Limitation of access</a></div>
       <div class="foot-col"><h3>Resources</h3><a href="${U('lv-schematic.html')}">Drawings</a><a href="${U('expired.html')}">Expired documents</a><a href="${U('procedure.html')}">Procedure</a><a href="${U('guide.html')}">System process &amp; application</a><a href="${U('guide-demo-video.html')}">Video 1 · Site set up</a><a href="${U('guide-app-video.html')}">Video 2 · App system &amp; process</a><a href="${U('security.html')}">Cybersecurity &amp; information assurance</a></div>`}
     </div>
-    <p class="foot-legal">© ${new Date().getFullYear()} Powertec Utilities Ltd. Registered in England &amp; Wales, company no. 08117942. Version 11 · Records require site verification before operational use.</p>
+    <p class="foot-legal">© ${new Date().getFullYear()} Powertec Utilities Ltd. Registered in England &amp; Wales, company no. 08117942. Version 12. Records require site verification before operational use.</p>
   </div></footer>${roleBar()}`;
   wireRoleBar();
   const back = document.getElementById('pageBack');
@@ -322,14 +322,14 @@ function home(){
       <div class="home-brand-services">UTILITIES <span>|</span> CRITICAL INFRASTRUCTURE <span>|</span> TRAINING</div>
     </div>
     <div class="home-system-title">
-      <div class="kicker">SYSTEM &amp; PROCESS PLATFORM</div>
+      <div class="kicker">System and process platform</div>
       <h1 class="mega">Isolation &amp;<br>Safety Document Control</h1>
       <p class="lead">Asset Isolation Registers…</p>
     </div>
     ${STAFF ? `<div class="home-expiry-position">${expiryAlert()}${clearanceAlert()}</div>` : ''}
   </div></section>`;
-  const launch = (href, tag, title, desc) => `<a class="control-centre-launch" href="${U(href)}"><span class="control-centre-launch-icon" aria-hidden="true">▦</span><span class="control-centre-launch-copy"><span class="eyebrow">${tag}</span><strong>${title}</strong><span class="control-centre-launch-desc">${desc}</span></span><span class="control-centre-launch-arrow" aria-hidden="true">→</span></a>`;
-  const main = `<section class="block dashboard-block" id="site-dashboard"><div class="wrap">${STAFF ? `${launch('registers.html','OPERATIONAL OVERVIEW','Control centre','Live status, today\'s programme and every register')}${launch('programme.html','TODAY','Daily programme','Published activities, deadlines and restrictions')}${launch('requests.html','AP OFFICE','Document requests','Requests waiting for review')}${launch('guide.html','NEW STARTERS','System process &amp; application','How the system works, with a demo video')}` : `${launch('requests.html','YOUR REQUESTS','My document requests','Follow the progress of your requests')}${launch('request-new.html','START HERE','New request','Request a safety document from the AP office')}`}</div></section>`;
+  const launch = (href, tag, title, desc, img) => `<a class="launch" href="${U(href)}"><span class="launch-img" style="background-image:url('${img}')" aria-hidden="true"></span><span class="launch-copy"><span class="launch-tag">${tag}</span><strong>${title}</strong><span class="launch-desc">${desc}</span></span><span class="launch-arrow" aria-hidden="true">→</span></a>`;
+  const main = `<section class="block dashboard-block" id="site-dashboard"><div class="wrap"><div class="launch-grid">${STAFF ? `${launch('registers.html','Operational overview','Control centre','Live status, today\'s programme and every register','dc-switchboard.jpg')}${launch('programme.html','Today','Daily programme','Published activities, deadlines and restrictions','dc-ups.jpg')}${launch('requests.html','AP office','Document requests','Requests awaiting review','dc-tray.jpg')}${launch('guide.html','Training','System process and application','How the system works, with two demonstration videos','dc-hall.jpg')}` : `${launch('requests.html','Your requests','My document requests','Follow the progress of your requests','dc-tray.jpg')}${launch('request-new.html','Start here','New request','Request a safety document from the AP office','dc-switchboard.jpg')}`}</div></div></section>`;
   shell('home', hero, main);
   setInterval(() => { refreshExpiryAlert(); const el = document.querySelector('.clearance-alert'); if(el) el.outerHTML = clearanceAlert(); }, 15000);
   document.addEventListener('visibilitychange', () => { if(!document.hidden) refreshExpiryAlert(); });
@@ -356,22 +356,23 @@ function registersPage(){
       ${tile('programme.html',today.filter(a => a.type === 'IR').length,'Isolation Requests today')}
       ${tile('requests.html',unresolved,'Unresolved request conflicts',unresolved > 0)}${tile('programme.html',programmeOverlaps(today).length,'Programme overlaps',programmeOverlaps(today).length > 0)}
     </div>
-    <div class="registers-intro"><div><div class="eyebrow">NEXT ON THE PROGRAMME</div><h2>Today</h2></div></div>
+    <div class="registers-intro"><div><div class="eyebrow">Next on the programme</div><h2>Today</h2></div></div>
     <div class="acts">${next.length ? next.map(a => actCard(a, todayKey(), false)).join('') : '<p class="empty-box">Nothing further on the published programme today.</p>'}</div>
-    <div class="registers-intro" id="documents" style="margin-top:34px"><div><div class="eyebrow">DOCUMENT AND KEY STATUS</div><h2>Registers &amp; resources</h2></div></div>
+    <figure class="photo-band wide"><img src="dc-hall.jpg" alt="Data hall with UPS cabinets, cable trays and LV switchboard" loading="lazy"></figure>
+    <div class="registers-intro" id="documents" style="margin-top:34px"><div><div class="eyebrow">Document and key status</div><h2>Registers and resources</h2></div></div>
     <div class="dashboard-metrics" aria-label="Document and key status">
-      <a href="${U('hvptw.html')}"><b>${live('hvptw')}</b><span>Live HV PTWs</span></a>
-      <a href="${U('lvptw.html')}"><b>${live('lvptw')}</b><span>Live LV PTWs</span></a>
-      <a href="${U('sft.html')}"><b>${live('sft')}</b><span>Live SFTs</span></a>
-      <a href="${U('loa.html')}"><b>${live('loa')}</b><span>Live LOAs</span></a>
-      <a href="${U('keys.html')}"><b>${DATA.keys.filter(k => k.status === 'In lockout box').length}</b><span>Keys in boxes</span></a>
-      <a href="${U('info.html')}"><b>${DATA.info.filter(b => b.status === 'In use').length} / 50</b><span>Lockout boxes in use</span></a>
+      <a href="${U('hvptw.html')}?status=Live"><b>${live('hvptw')}</b><span>Live HV PTWs</span></a>
+      <a href="${U('lvptw.html')}?status=Live"><b>${live('lvptw')}</b><span>Live LV PTWs</span></a>
+      <a href="${U('sft.html')}?status=Live"><b>${live('sft')}</b><span>Live SFTs</span></a>
+      <a href="${U('loa.html')}?status=Live"><b>${live('loa')}</b><span>Live LOAs</span></a>
+      <a href="${U('keys.html')}?status=In%20lockout%20box"><b>${DATA.keys.filter(k => k.status === 'In lockout box').length}</b><span>Keys in boxes</span></a>
+      <a href="${U('info.html')}?status=In%20use"><b>${DATA.info.filter(b => b.status === 'In use').length} / 50</b><span>Lockout boxes in use</span></a>
     </div>
     <div class="lockkey">
-      <span><i class="lockpill hv">H-001</i>HV safety locks · blue · ${DATA.keys.filter(k=>k.sys==='HV').length}</span>
-      <span><i class="lockpill lv">L-001</i>LV safety locks · yellow · ${DATA.keys.filter(k=>k.sys==='LV').length}</span>
-      <span><i class="lockpill lb">LB01</i>Lockout box locks · red · 50</span>
-      <span><i class="lockpill cp">CP01</i>CP personal locks · green · 50</span>
+      <span><i class="lockpill hv">H-001</i>HV safety locks, blue (${DATA.keys.filter(k=>k.sys==='HV').length})</span>
+      <span><i class="lockpill lv">L-001</i>LV safety locks, yellow (${DATA.keys.filter(k=>k.sys==='LV').length})</span>
+      <span><i class="lockpill lb">LB01</i>Lockout box locks, red (50)</span>
+      <span><i class="lockpill cp">CP01</i>CP personal locks, green (50)</span>
     </div>
     <div class="dashboard-links registers-grid">
       ${t('requests.html','Document requests','Requests and AP review')}${t('programme.html','Daily programme','Today\'s published activities')}
@@ -379,9 +380,9 @@ function registersPage(){
       ${t('keys.html','Key tracker','Blue HV and yellow LV safety locks')}${t('info.html','Lockout boxes','LB01 to LB50 and red box locks')}
       ${t('hvptw.html','HV permit to work','HV PTW register')}${t('lvptw.html','LV permit to work','LV PTW register')}
       ${t('sft.html','Sanction for test','SFT register')}${t('loa.html','Limitation of access','LOA register')}
-      ${t('ap.html','AP register','Issuing and cancelling APs')}${t('cp.html','CP register','CP1 to CP50 and green locks')}
+      ${t('ap.html','AP register','Issuing and cancelling APs')}${t('cp.html','CP register','CP1 to CP50 and green locks')}${t('staff.html','Staff credentials','Back office: authorisations and training')}
       ${t('expired.html','Expired documents','Live documents past expiry')}${t('lv-schematic.html','Drawings','HV network and LV drawings')}
-      ${ROLE === 'mgmt' ? '' : t('new.html','New safety document','From an accepted request')}${t('procedure.html','System procedure','Step by step')}${t('guide.html','System process &amp; application','New starter guide and demo video')}
+      ${ROLE === 'mgmt' ? '' : t('new.html','New safety document','From an accepted request')}${t('procedure.html','System procedure','The full procedure')}${t('guide.html','System process and application','Training guide and videos')}
     </div></div></section>`;
   shell('registers', hero, main);
 }
@@ -455,42 +456,103 @@ function wireCascade(onChange){
     return k.sys==='LV' && (!b || k.dw===b) && (!c || k.board===c);
   };
 }
+const cpOf = id => cpById(id) || {};
+const docsOfCp = id => allDocs().filter(d => recipientId(d) === id || (d.plocks||[]).includes(id));
+const DOC_FIND = [['Document number','e.g. 2026-0001',r => r.id],['CP name','',r => cpOf(r.cp).name],['Company','',r => cpOf(r.cp).company],['Location or work','',r => `${r.loc} ${r.work}`]];
+const FIND = {
+  keys:[['Lock number','e.g. H-159',r => r.id],['Plant or point of isolation','e.g. VCB03',r => `${r.board} ${r.point} ${r.sld}`],['Document or box number','',r => `${r.doc||''} ${r.box||''}`]],
+  info:[['Box number','e.g. LB07',r => r.id],['Document number','',r => r.doc],['Lock number','e.g. L-013',r => [...r.keys,...r.plocks].join(' ')],['CP name','',r => r.plocks.map(i => cpOf(i).name).join(' ')]],
+  hvptw:DOC_FIND, lvptw:DOC_FIND, sft:DOC_FIND,
+  loa:[['LOA number','',r => r.id],['Holder name','',r => cpOf(r.holder).name],['Company','',r => cpOf(r.holder).company],['Area','',r => r.area]],
+  cp:[['Name','',r => r.name],['Company','',r => r.company],['Green lock number','e.g. CP07',r => r.id],['Document number','',r => docsOfCp(r.id).map(d => d.id).join(' ')]],
+  ap:[['Name','',r => r.name],['AP number','',r => r.id],['Company','',r => r.company]]
+};
+const norm = v => String(v || '').toLowerCase().replace(/[\s-]+/g,'');
+function finderHtml(id, fields, statuses, total, what){
+  return `<form class="finder" id="${id}" role="search" autocomplete="off">
+    <p class="finder-help">Enter at least one detail to search. ${total} records are held in the ${what}.</p>
+    <div class="finder-fields">${fields.map((f,i) => `<label class="f"><span>${f[0]}</span><input id="${id}-${i}" type="search" placeholder="${esc(f[1])}" enterkeyhint="search"></label>`).join('')}
+      ${statuses ? `<label class="f"><span>Status</span><select id="${id}-st">${opts(statuses,'Any status')}</select></label>` : ''}</div>
+    <div class="finder-actions"><button type="submit" class="btn primary sm">Search</button><button type="button" class="btn ghost sm" data-all>List all</button><button type="button" class="btn ghost sm" data-clear>Clear</button></div>
+  </form>`;
+}
+function wireFinder(id, fields, rows, onResult, extra = () => false, extraMatch = () => true){
+  const form = document.getElementById(id), st = document.getElementById(`${id}-st`);
+  const inputs = fields.map((_,i) => document.getElementById(`${id}-${i}`));
+  let all = false;
+  const run = () => {
+    const vals = inputs.map(x => norm(x.value)), status = st ? st.value : '';
+    const any = all || vals.some(Boolean) || status || extra();
+    if(!any){ onResult(null); return; }
+    onResult(rows.filter(r => (!status || r.status === status) && extraMatch(r) && fields.every((f,i) => !vals[i] || norm(f[2](r)).includes(vals[i]))));
+  };
+  form.addEventListener('submit', e => { e.preventDefault(); all = false; run(); });
+  inputs.forEach(x => x.addEventListener('input', () => { all = false; run(); }));
+  if(st) st.addEventListener('change', run);
+  form.querySelector('[data-all]').addEventListener('click', () => { all = true; run(); });
+  form.querySelector('[data-clear]').addEventListener('click', () => { all = false; inputs.forEach(x => x.value = ''); if(st) st.value = ''; run(); });
+  const qs = new URLSearchParams(location.search);
+  if(st && qs.get('status') && [...st.options].some(o => o.value === qs.get('status'))) st.value = qs.get('status');
+  if(qs.get('q')) inputs[0].value = qs.get('q');
+  return run;
+}
 function tracker(key){
-  const p = PAGES[key], rows = DATA[key];
-  const statuses = ['All', ...new Set(rows.map(r => r.status))];
+  const p = PAGES[key], rows = DATA[key], fields = FIND[key];
+  const statuses = [...new Set(rows.map(r => r.status))];
   const newType = CAN_REVIEW ? {hvptw:'HVPTW', lvptw:'LVPTW', sft:'SFT', loa:'LOA'}[key] : '';
-  const hero = pageHero(crumbs(`<span>${p.title}</span>`), `Tracker · ${p.code}`, p.title, p.blurb, newType ? `<div class="cta" style="margin-top:22px"><a class="btn primary" href="${U('new.html')}?type=${newType}">+ New ${DOC_NAME[key]}</a></div>` : '');
+  const hero = pageHero(crumbs(`<span>${p.title}</span>`), p.code === 'CP' || p.code === 'AP' ? 'Register' : 'Tracker', p.title, p.blurb, newType ? `<div class="cta" style="margin-top:22px"><a class="btn primary" href="${U('new.html')}?type=${newType}">New ${DOC_NAME[key]}</a></div>` : '');
   const main = `<section class="block"><div class="wrap">
     ${key === 'keys' ? keyCascade() : ''}
-    <div class="toolbar">
-      <label class="search">${I.search}<input id="q" type="search" placeholder="Search number, plant, name…" aria-label="Search ${p.title}"></label>
-      <div class="filters" role="group" aria-label="Filter by status">${statuses.map((s,i)=>`<button type="button" data-f="${esc(s)}" aria-pressed="${i===0}">${esc(s)}</button>`).join('')}</div>
-    </div>
-    <div class="count" id="count"></div>
-    <div class="tablebox"><table>
+    ${finderHtml('find', fields, statuses, rows.length, p.title)}
+    ${key === 'cp' || key === 'ap' ? `<p class="finder-note">Authorisations, training records and ID06 details are held in the <a class="plink" href="${U('staff.html')}">staff credentials back office</a>.</p>` : ''}
+    <div id="results" hidden><div class="count" id="count"></div>
+    <div class="tablebox compact"><table>
       <thead><tr>${p.cols.map(c=>`<th scope="col">${c[1]}</th>`).join('')}<th scope="col"><span style="position:absolute;left:-9999px">Open record</span></th></tr></thead>
       <tbody id="rows"></tbody>
-    </table></div>
+    </table></div></div>
   </div></section>`;
   shell(key, hero, main);
-  let q = '', f = 'All', cascadeFilter = () => true;
-  const tbody = document.getElementById('rows'), count = document.getElementById('count');
-  function draw(){
-    const ql = q.toLowerCase();
-    const shown = rows.filter(r => (f==='All' || r.status===f) && cascadeFilter(r) && (!ql || JSON.stringify(r).toLowerCase().includes(ql)));
-    count.textContent = `${shown.length} of ${rows.length} records`;
-    const page = shown.slice(0, 400);
-    tbody.innerHTML = page.length ? page.map(r => `<tr data-id="${esc(r.id)}" tabindex="0">${p.cols.map(c=>`<td data-label="${c[1]}">${cell(r,c[0],key)}</td>`).join('')}<td class="go"><span>Open →</span></td></tr>`).join('')
-      : `<tr><td class="empty" colspan="${p.cols.length+1}">No records match. Clear the search or choose another option.</td></tr>`;
+  let cascadeFilter = null;
+  const tbody = document.getElementById('rows'), count = document.getElementById('count'), box = document.getElementById('results');
+  function show(list){
+    box.hidden = !list; if(!list) return;
+    count.textContent = `${list.length} of ${rows.length} records`;
+    const page = list.slice(0, 400);
+    tbody.innerHTML = page.length ? page.map(r => `<tr data-id="${esc(r.id)}" tabindex="0">${p.cols.map(c=>`<td data-label="${c[1]}"><span class="cv">${cell(r,c[0],key)}</span></td>`).join('')}<td class="go"><span>Open</span></td></tr>`).join('')
+      : `<tr><td class="empty" colspan="${p.cols.length+1}">No records match. Check the details entered or clear the search.</td></tr>`;
   }
-  if(key === 'keys') cascadeFilter = wireCascade(draw);
+  const casc = () => { const c = document.getElementById('c1'); return Boolean(c && c.value); };
+  const run = wireFinder('find', fields, rows, show, casc, r => !cascadeFilter || cascadeFilter(r));
+  if(key === 'keys') cascadeFilter = wireCascade(run);
   tbody.addEventListener('click', e => { const tr = e.target.closest('tr[data-id]'); if(tr && !e.target.closest('a')) location.href = recUrl(tr.dataset.id); });
   tbody.addEventListener('keydown', e => { const tr = e.target.closest('tr[data-id]'); if(tr && (e.key==='Enter' || e.key===' ')){ e.preventDefault(); location.href = recUrl(tr.dataset.id); } });
-  document.getElementById('q').addEventListener('input', e => { q = e.target.value; draw(); });
-  document.querySelectorAll('.filters button').forEach(b => b.addEventListener('click', () => {
-    f = b.dataset.f; document.querySelectorAll('.filters button').forEach(x => x.setAttribute('aria-pressed', String(x===b))); draw();
-  }));
-  draw();
+  run();
+}
+
+/* ---------- Staff credentials (back office) ----------
+   Authorisations, training and identification for APs, SAPs and CPs. The registers carry only what is
+   needed on shift; credentials are kept here. */
+function staffPage(){
+  const people = [...DATA.ap.map(a => ({...a, kind:'ap'})), ...DATA.cp.map(c => ({...c, kind:'cp'}))];
+  const fields = [['Name','',r => r.name],['Company','',r => r.company],['AP number or green lock','e.g. CP07',r => r.id],['ID06 card','',r => r.id06]];
+  const hero = pageHero(crumbs('<span>Staff credentials</span>'), 'Back office', 'Staff credentials', 'Authorisations, training and identification for authorised persons and competent persons.');
+  const main = `<section class="block"><div class="wrap">
+    ${finderHtml('find', fields, [...new Set(people.map(r => r.status))], people.length, 'staff credentials')}
+    <div id="results" hidden><div class="count" id="count"></div><div class="cred-list" id="rows"></div></div>
+  </div></section>`;
+  shell('staff', hero, main);
+  const box = document.getElementById('results'), list = document.getElementById('rows'), count = document.getElementById('count');
+  const row = (k, v) => `<div><dt>${k}</dt><dd>${v || '—'}</dd></div>`;
+  wireFinder('find', fields, people, found => {
+    box.hidden = !found; if(!found) return;
+    count.textContent = `${found.length} of ${people.length} records`;
+    list.innerHTML = found.length ? found.slice(0, 200).map(r => `<article class="cred">
+      <header><div><a class="plink" href="${recUrl(r.id)}">${esc(r.name)}</a><span>${r.kind === 'cp' ? `Competent person ${pill(r.id)}` : `${esc(r.role)} <span class="mono">${esc(r.id)}</span>`}</span></div>${chip(r.status)}</header>
+      <dl>${row('Company', esc(r.company))}${row('ID06 card', mono(r.id06))}${row('Authorised for', esc(r.kind === 'cp' ? r.scope : `${r.auth || ''}${r.voltage ? `, ${r.voltage}` : ''}`))}
+        ${r.kind === 'cp' ? row('Training completed', mono(r.trained)) : row('Authorisation date', mono(r.authDate))}${row('Authorised by', esc(r.authBy))}${row('Authorised until', mono(r.expiry))}
+        ${r.kind === 'ap' ? row('Cabinet 4 key', esc(r.cab4 || 'Personal copy, signed for')) : ''}${row('Phone', r.phone ? mono(r.phone) : '<span class="missing-contact">Not recorded</span>')}${row('Email', r.email ? mono(r.email) : '<span class="missing-contact">Not recorded</span>')}</dl></article>`).join('')
+      : '<p class="empty-box">No records match. Check the details entered or clear the search.</p>';
+  })();
 }
 
 /* ---------- Contact cards ---------- */
@@ -579,7 +641,7 @@ function record(){
     title = r.name;
     const docs = allDocs().filter(d => recipientId(d) === r.id || (d.plocks||[]).includes(r.id));
     const live = docs.filter(d => d.status === 'Live'), boxes = cpLockBoxes(r.id);
-    body = fields([['Name',esc(r.name)],['Green personal lock',pill(r.id)],['Company',esc(r.company)],['Phone',r.phone ? mono(r.phone) : '<span class="missing-contact">Not recorded</span>'],['Email',r.email ? mono(r.email) : '<span class="missing-contact">Not recorded</span>'],['ID06 card',mono(r.id06)],['Authorised for',esc(r.scope),1],['CP training completed',mono(r.trained)],['Authorised by',esc(r.authBy)],['Authorised until',mono(r.expiry)],['Status',chip(r.status)]]);
+    body = fields([['Name',esc(r.name)],['Green personal lock',pill(r.id)],['Company',esc(r.company)],['Status',chip(r.status)],['Credentials',`<a class="plink txt" href="${U('staff.html')}?q=${encodeURIComponent(r.name)}">View in the staff credentials back office</a>`,1]]);
     side = `<div class="panel cppanel"><h3>Contact</h3>${personCard(r,'cp',false)}</div>
       <div class="panel"><h3>Green lock ${esc(r.id)} now</h3>${boxes.length > 1 ? `<p class="errors"><b>Record conflict:</b> one lock recorded on ${boxes.map(b => link(b.id)).join(', ')}. Check physically.</p>` : boxes.length ? `<p>On lockout box ${link(boxes[0].id)} for ${link(boxes[0].doc)}.</p>` : '<p>Free: with the CP, not on any box.</p>'}</div>
       <div class="panel"><h3>Live documents</h3>${live.length ? linkList(live.map(d => d.id)) : '<p>None</p>'}</div>
@@ -588,7 +650,7 @@ function record(){
   if(set === 'ap'){
     title = r.name;
     const docs = allDocs().filter(d => d.ap === r.id || d.cancelledBy === r.id);
-    body = fields([['AP no.',mono(r.id)],['Name',esc(r.name)],['Role',esc(r.role)],['Authorised for',esc(r.auth)],['Voltage levels',esc(r.voltage),1],['Company',esc(r.company)],['Phone',r.phone ? mono(r.phone) : '<span class="missing-contact">Not recorded</span>'],['Email',r.email ? mono(r.email) : '<span class="missing-contact">Not recorded</span>'],['ID06 card',mono(r.id06)],['Cabinet 4 key',esc(r.cab4 || 'Personal copy, signed for')],['Authorised by',esc(r.authBy)],['Authorisation date',mono(r.authDate)],['Authorised until',mono(r.expiry)],['Status',chip(r.status)],['Notes',esc(r.notes),1]]);
+    body = fields([['AP no.',mono(r.id)],['Name',esc(r.name)],['Role',esc(r.role)],['Company',esc(r.company)],['Status',chip(r.status)],['Credentials',`<a class="plink txt" href="${U('staff.html')}?q=${encodeURIComponent(r.name)}">View in the staff credentials back office</a>`,1]]);
     side = `<div class="panel cppanel"><h3>Contact</h3>${personCard(r,'ap',false)}</div><div class="panel"><h3>Documents issued or cancelled</h3>${docs.length ? linkList(docs.map(d => d.id)) : '<p>None recorded</p>'}</div>`;
   }
   document.title = `${r.id} · Powertec Isolation & Safety Document Control`;
@@ -627,7 +689,7 @@ function scrollToLocks(sc, box, ids){
 }
 function schematic(){
   const hl = (new URLSearchParams(location.search).get('lock') || '').toUpperCase(), hk = DATA.keys.find(k => k.id === hl);
-  const hero = pageHero(crumbs('<span>Drawings</span>'), 'Drawings · Live lock status', 'Drawings', 'Blue circles are HV safety locks on every isolation point and earth switch. Yellow circles are LV safety locks. Numbers in use on a live or pending document are greyed out and struck through: tap one to open its document, or tap a free number to see the lock.');
+  const hero = pageHero(crumbs('<span>Drawings</span>'), 'Drawings and live lock status', 'Drawings', 'Blue circles are HV safety locks on every isolation point and earth switch. Yellow circles are LV safety locks. Numbers in use on a live or pending document are greyed out and struck through: tap one to open its document, or tap a free number to see the lock.');
   const fig = dw => { const D = DRAWINGS[dw], ks = DATA.keys.filter(k => k.dw === dw), u = ks.filter(k => k.doc).length;
     return `<figure class="dwg" id="dwg-${dw}"><figcaption><div><span class="kicker orange" style="margin:0 0 6px;display:block">${D.kind}</span><h3>${D.title}</h3><p>${ks.length} ${D.sys} locks · ${u} in use</p></div><div class="dwg-count"><span class="lockpill ${D.sys.toLowerCase()}">${ks[0].id} to ${ks[ks.length-1].id}</span></div></figcaption>${drawingHTML(dw, {highlight:hl})}<p class="dwg-hint">Drag or scroll the drawing to move around it.</p></figure>`; };
   const main = `<section class="block"><div class="wrap">
@@ -644,27 +706,30 @@ function references(){ location.replace(U('lv-schematic.html')); }
 
 /* ---------- System procedure ---------- */
 const STAGES = [
-  {k:'programme',name:'Publish the daily programme',who:'Lead SAP or Control Engineer',steps:['After the morning coordination meeting, enter the agreed energisations, isolations and commissioning activities.','Set a clearance deadline where documents must be cleared first, and how long the equipment stays restricted.','Publish the programme. Republish it whenever the plan changes.'],site:'Daily programme, Clearance deadlines and Equipment availability update for the AP office.',stop:'If today\'s programme is not published, programme checks show as not checked.'},
-  {k:'request',name:'Request the document',who:'Contractor',steps:['Submit a document request with the equipment, work, RAMS reference, proposed recipient and required times.','Choose the equipment from the list so the programme check can match it.'],site:'The request appears in the AP office register as New.',stop:'A request does not permit any work or reserve any equipment.'},
-  {k:'review',name:'Review the request',who:'AP or SAP',steps:['Start the review so the rest of the AP office can see who has it.','Check the work description, RAMS, equipment and proposed recipient.','Read the programme check and any existing documents on the equipment.','Accept for planning, request information, defer or decline.'],site:'Request status updates. The contractor sees the status and your comment.',stop:'An unresolved programme conflict blocks acceptance. Only the Lead SAP or Control Engineer can record a resolution.'},
-  {k:'plan',name:'Plan the isolation',who:'AP',steps:['Choose HV PTW or LV PTW. HV work uses blue HV locks only; LV work uses yellow LV locks only.','Mark the points of isolation and earthing on the drawing. Every HV isolation point and earth switch has its own blue lock number.','Open the Key tracker, pick the UMS or the colo, cell and UPM, and check every lock shows IN CABINET.','Check the CP is on the CP register and their green lock is free.'],site:'No change yet. The switching programme is ready.',stop:'Any lock not IN CABINET, or a CP whose green lock is already on another box: stop and resolve.'},
-  {k:'draw',name:'Draw the keys and a lockout box',who:'AP',steps:['Take each key from its numbered hook (C1 for HV, C2 for LV).','Hang a key-out tag on each empty hook: lock no., document no., your name, time.','Take a free lockout box (LB01 to LB50) with its red box lock of the same number.'],site:'Key tracker: each key → With AP.',stop:'Every empty hook carries a tag before you leave the AP office.'},
-  {k:'isolate',name:'Isolate, earth and lock',who:'AP',steps:['Carry out the switching programme in order.','Open and rack out or lock off each switch, then fit its blue (HV) or yellow (LV) lock.','Prove dead and close the earth switches; fit each earth switch lock.','Post caution and danger notices.'],site:'No change. Keys stay in the AP\'s hand.',stop:'A lock number that does not match the switch label or drawing: stop.'},
-  {k:'secure',name:'Secure the keys',who:'AP',steps:['Place every isolation key in the lockout box and count them.','Lock the box with its own red box lock (box LB07, lock LB07, key LB07).'],site:'Key tracker: keys → In lockout box. Information tracker: box → In use.',stop:'Key count must match the switching programme exactly.'},
-  {k:'issue',name:'Issue the document',who:'AP and CP',steps:['Raise the HV PTW, LV PTW or SFT from its accepted request, picking the locks on the drawing. The programme is checked again at this point.','Brief the CP at the point of work and issue the document.','As the document is issued, the CP and each member of the working party fit their own green CP lock to the box. This is all one process.'],site:'Tracker: document → Live. CP register: green lock shown on the box.',stop:'Nobody works without their own green lock on the box.'},
-  {k:'store',name:'Store the box and its key',who:'AP',steps:['Return the locked box to its numbered bay in Cabinet 3.','Open Cabinet 4 with your own signed-for key and place the red box lock key on its numbered hook.'],site:'Box record: box in its Cabinet 3 bay, red box lock key in Cabinet 4.',stop:'Your Cabinet 4 key is yours. Guard it and never lend it.'},
-  {k:'work',name:'During the work',who:'CP and working party',steps:['The CP keeps the working party within the limits of the document.','A person joining fits their green lock; a person leaving removes their own.','Nobody removes another person\'s lock, for any reason.'],site:'Information tracker: green locks on the box.',stop:'The box cannot be opened while any green lock is on it.'},
-  {k:'cancel',name:'Cancel and restore',who:'CP then AP',steps:['The CP signs for cancellation and every green CP lock is removed.','The AP opens Cabinet 4 with their own key, takes the red box lock key, unlocks the box and counts the keys.','Remove earths and locks and restore the system.','Return every key to its hook and the box to its bay, then record the cancellation on the document, ticking each check.'],site:'Keys → In cabinet, box → free, green CP locks → free, document → Cancelled.',stop:'Tag, hook and tracker must agree before the AP leaves the office.'}
+  {k:'programme',name:'Publish the daily programme',who:'Lead SAP or Control Engineer',steps:['Following the morning coordination meeting, enter the agreed power on requests, isolation requests and commissioning activities.','Set a clearance deadline where documents must be cleared beforehand, and state how long the equipment remains restricted.','Publish the programme, and republish it whenever the plan changes.'],site:'The daily programme, clearance deadlines and equipment availability pages are updated for the AP office.',stop:'Until the day\'s programme is published, programme checks are shown as not checked.'},
+  {k:'request',name:'Request the document',who:'Contractor',steps:['Submit a document request stating the equipment, the work, the RAMS reference, the proposed recipient and the required times.','Select the equipment from the list so that the programme check can identify it.'],site:'The request is entered in the AP office register with the status New.',stop:'A request does not authorise any work or reserve any equipment.'},
+  {k:'review',name:'Review the request',who:'AP or SAP',steps:['Start the review so that the AP office can see who is dealing with the request.','Check the work description, RAMS, equipment and proposed recipient.','Review the programme check and any existing documents on the equipment.','Accept the request for planning, request further information, defer it or decline it.'],site:'The request status is updated. The contractor can see the status and any comments.',stop:'An unresolved programme conflict prevents acceptance. Only the Lead SAP or Control Engineer can record a resolution.'},
+  {k:'plan',name:'Plan the isolation',who:'AP',steps:['Select an HV permit to work or an LV permit to work. HV work uses blue HV locks only; LV work uses yellow LV locks only.','Mark the points of isolation and earthing on the drawing. Every HV point of isolation and earth switch has its own blue lock number.','In the key tracker, select the UMS, or the colo, cell and UPM, and confirm that every lock is shown as In cabinet.','Confirm that the CP is on the CP register and that their green lock is free.'],site:'No records change at this stage. The switching programme is prepared.',stop:'If any lock is not in its cabinet, or the CP\'s green lock is already on another box, stop and resolve the discrepancy.'},
+  {k:'draw',name:'Draw the keys and a lockout box',who:'AP',steps:['Remove each key from its numbered hook (Cabinet 1 for HV, Cabinet 2 for LV).','Hang a key-out tag on each empty hook showing the lock number, document number, your name and the time.','Take a free lockout box (LB01 to LB50) with its red box lock of the same number.'],site:'The key tracker shows each key as With AP.',stop:'Every empty hook must carry a tag before you leave the AP office.'},
+  {k:'isolate',name:'Isolate, earth and lock',who:'AP',steps:['Carry out the switching programme in sequence.','Open and rack out or lock off each switch, then fit its blue (HV) or yellow (LV) lock.','Prove dead, close the earth switches and fit each earth switch lock.','Post caution and danger notices.'],site:'No records change. The keys remain with the AP.',stop:'If a lock number does not match the switch label or the drawing, stop.'},
+  {k:'secure',name:'Secure the keys',who:'AP',steps:['Place every isolation key in the lockout box and count them.','Lock the box with its own red box lock (for example box LB07, lock LB07, key LB07).'],site:'The key tracker shows the keys as In lockout box, and the information tracker shows the box as In use.',stop:'The number of keys must match the switching programme exactly.'},
+  {k:'issue',name:'Issue the document',who:'AP and CP',steps:['Raise the HV permit to work, LV permit to work or sanction for test from its accepted request, selecting the locks on the drawing. The programme is checked again at this point.','Brief the CP at the point of work and issue the document.','As the document is issued, the CP and each member of the working party fit their own green CP lock to the box. This forms part of the issue.'],site:'The document is shown as Live, and the CP register shows each green lock on the box.',stop:'No one may work without their own green lock fitted to the box.'},
+  {k:'store',name:'Store the box and its key',who:'AP',steps:['Return the locked box to its numbered bay in Cabinet 3.','Open Cabinet 4 with your own signed-for key and place the red box lock key on its numbered hook.'],site:'The box record shows the box in its Cabinet 3 bay and the red box lock key in Cabinet 4.',stop:'Your Cabinet 4 key is issued to you personally. Keep it secure and never lend it.'},
+  {k:'work',name:'During the work',who:'CP and working party',steps:['The CP keeps the working party within the limits of the document.','Anyone joining the work fits their own green lock. Anyone leaving removes their own.','No one removes another person\'s lock for any reason.'],site:'The information tracker shows the green locks on the box.',stop:'The box cannot be opened while any green lock remains on it.'},
+  {k:'cancel',name:'Cancel and restore',who:'CP, then AP',steps:['The CP signs for cancellation and all green CP locks are removed.','The AP opens Cabinet 4 with their own key, takes the red box lock key, unlocks the box and counts the keys.','Remove the earths and locks and restore the system.','Return every key to its hook and the box to its bay, then record the cancellation on the document, completing each check.'],site:'The keys are shown as In cabinet, the box and green CP locks are released, and the document is shown as Cancelled.',stop:'The tag, the hook and the tracker must agree before the AP leaves the office.'}
 ];
 function procedure(){
-  let n = 0;
-  const hero = pageHero(crumbs('<span>System procedure</span>'), 'System procedure · Step by step', 'How the system works', `Every HV PTW, LV PTW and SFT follows the same ${STAGES.length} stages.`);
-  const bar = `<div class="phasebar" style="grid-template-columns:repeat(${STAGES.length},minmax(118px,1fr))">${STAGES.map((s,i) => `<a href="#stage-${s.k}"><b>${i+1}</b><span>${s.name}</span><small>${s.who}</small></a>`).join('')}</div>`;
-  const cards = STAGES.map((s,i) => `<article class="phase" id="stage-${s.k}"><div class="pnum">${i+1}</div><div class="pbody"><div class="pmeta"><span>Stage ${i+1} of ${STAGES.length}</span><span>Done by: ${s.who}</span></div><h3>${s.name}</h3>
-    <div class="pcols"><div><h4>Steps</h4><ol class="steps-list">${s.steps.map(t => `<li><span class="sn">${++n}</span><span>${esc(t)}</span></li>`).join('')}</ol></div><div><h4>On this site</h4><p class="site-note">${esc(s.site)}</p></div></div><p class="gate"><b>Stop check</b>${esc(s.stop)}</p></div></article>`).join('');
-  const main = `<section class="block"><div class="wrap">
-    <div class="lockkey" style="margin-bottom:28px"><span><i class="lockpill hv">H-001</i>HV safety lock · blue</span><span><i class="lockpill lv">L-001</i>LV safety lock · yellow</span><span><i class="lockpill lb">LB01</i>Lockout box lock · red</span><span><i class="lockpill cp">CP01</i>CP personal lock · green</span></div>
-    <div class="barbox">${bar}</div><div class="phases">${cards}</div></div></section>`;
+  const hero = pageHero(crumbs('<span>System procedure</span>'), 'System procedure', 'Isolation and safety document procedure', 'The procedure followed for every HV permit to work, LV permit to work and sanction for test, from the daily programme through to cancellation.');
+  const toc = `<ol class="proc-toc">${STAGES.map(s => `<li><a href="#stage-${s.k}">${esc(s.name)}</a><span>${esc(s.who)}</span></li>`).join('')}</ol>`;
+  const sections = STAGES.map((s,i) => `<section class="proc-sec" id="stage-${s.k}"><h3>${i+1}. ${esc(s.name)}</h3><p class="proc-who">Carried out by: <b>${esc(s.who)}</b></p>
+    <ol class="proc-steps">${s.steps.map(t => `<li>${esc(t)}</li>`).join('')}</ol>
+    <dl class="proc-notes"><div><dt>System record</dt><dd>${esc(s.site)}</dd></div><div class="hold"><dt>Hold point</dt><dd>${esc(s.stop)}</dd></div></dl></section>`).join('');
+  const main = `<section class="block"><div class="wrap proc">
+    <div class="proc-intro"><div><h2>Contents</h2>${toc}</div>
+      <div><h2>Lock identification</h2><ul class="proc-locks"><li><i class="lockpill hv">H-001</i>HV safety lock, blue</li><li><i class="lockpill lv">L-001</i>LV safety lock, yellow</li><li><i class="lockpill lb">LB01</i>Lockout box lock, red</li><li><i class="lockpill cp">CP01</i>CP personal lock, green</li></ul>
+        <figure class="photo-band"><img src="dc-switchboard.jpg" alt="LV switchboard in a data hall" loading="lazy"></figure></div></div>
+    ${sections}
+    <p class="proc-end">End of procedure. Print this page for use in the AP office if required.</p></div></section>`;
   shell('procedure', hero, main);
 }
 
@@ -689,14 +754,14 @@ function expiryFrom(v){ const d = new Date(); if(v === 'eos'){ d.setHours(18,0,0
 const TYPES = [['HV permit to work (HV PTW)','HVPTW'],['LV permit to work (LV PTW)','LVPTW'],['Sanction for test (SFT)','SFT'],['Limitation of access (LOA)','LOA']];
 function newDoc(){
   const qType = (new URLSearchParams(location.search).get('type') || '').toUpperCase();
-  const hero = pageHero(crumbs('<span>New safety document</span>'), 'Issue · HV PTW · LV PTW · SFT · LOA', 'New safety document', 'Start from an accepted document request. Only free locks, free lockout boxes and CPs whose green lock is free can be chosen.');
+  const hero = pageHero(crumbs('<span>New safety document</span>'), 'Issue a safety document', 'New safety document', 'Start from an accepted document request. Only free locks, free lockout boxes and CPs whose green lock is free can be chosen.');
   const main = `<section class="block"><div class="wrap">
     <form class="docform" id="docform" novalidate>
       <div class="fgroup"><h3>Accepted request</h3><div class="fgrid">
         <label class="f wide"><span>Document request * <small>A safety document can only start from a request accepted for planning.</small></span><select id="f-req">${opts(STATE.requests.filter(r => r.status === 'Accepted for planning').map(r => [`${r.id} · ${docTypeShort(r.doc)} · ${r.company} · ${r.equip.map(eqName).join(', ')}`, r.id]), 'Choose an accepted request')}</select></label>
         <div class="f wide req-summary" id="reqSummary" hidden></div>
       </div></div>
-      <div class="fgroup"><h3>1 · Document</h3><div class="fgrid">
+      <div class="fgroup"><h3>Document</h3><div class="fgrid">
         <label class="f"><span>Document type *</span><select id="f-type">${opts(TYPES,'Choose a document type')}</select></label>
         <label class="f" data-for="HVPTW LVPTW SFT"><span>Work *</span><select id="f-work"></select></label>
         <label class="f" data-for="SFT"><span>Test *</span><select id="f-test">${opts(OPTIONS.sftTest,'Choose the test')}</select></label>
@@ -706,7 +771,7 @@ function newDoc(){
         <label class="f" data-for="LOA"><span>Boundaries *</span><select id="f-bounds">${opts(OPTIONS.loaBounds,'Choose the boundaries')}</select></label>
         <label class="f" data-for="LOA"><span>Linked permit</span><select id="f-ptw"></select></label>
       </div></div>
-      <div class="fgroup" data-for="HVPTW LVPTW SFT"><h3>2 · Points of isolation</h3><div class="fgrid">
+      <div class="fgroup" data-for="HVPTW LVPTW SFT"><h3>Points of isolation</h3><div class="fgrid">
         <label class="f wide" data-for="SFT"><span>System * <small>A sanction for test can be HV, LV or both.</small></span><select id="f-sys">${opts([['HV','HV'],['LV','LV'],['HV and LV','HV,LV']],'Choose HV, LV or both')}</select></label>
         <div class="f" id="wrap-hv" hidden><span><i class="dot hv"></i>HV plant * <small>UMS substation or colo UPM. Opens the HV drawing.</small></span>
           <div class="addrow"><select id="f-plant-hv"></select><button type="button" class="btn ghost small" data-open="hv">Drawing</button></div></div>
@@ -902,18 +967,18 @@ function newDoc(){
 function securityPage(){
   const hero = pageHero(crumbs('<span>Cybersecurity &amp; information assurance</span>'), 'Security design specification', 'Cybersecurity &amp; Information Assurance', 'Security architecture, information protection, risk treatment and incident response for the Isolation &amp; Document Control and Training platforms.');
   const main = `<section class="block security-overview"><div class="wrap">
-    <div class="eyebrow">DESIGN SPECIFICATION · CLIENT TECHNICAL REVIEW</div>
+    <div class="eyebrow">Design specification for client technical review</div>
     <h2>Information assurance programme</h2>
     <p class="lead">The security programme specifies the proposed controls for client information, access management, multi-organisation segregation, operational integrity and incident response.</p>
     <div class="security-grid">
-      <article><span>01</span><h3>Scope &amp; threat basis</h3><p>Data classification, ownership, confidentiality and safety-system boundaries.</p></article>
-      <article><span>02</span><h3>Security architecture</h3><p>Identity, access controls, tenant separation, document integrity and training interfaces.</p></article>
-      <article><span>03</span><h3>Security technology</h3><p>Proposed hosting, infrastructure protection, monitoring and development controls.</p></article>
-      <article><span>04</span><h3>Risk &amp; assurance</h3><p>Threat assessments, verification requirements and client acceptance evidence.</p></article>
-      <article><span>05</span><h3>Incident response &amp; recovery</h3><p>Detection, containment, escalation, continuity and recovery scenarios.</p></article>
-      <article><span>06</span><h3>Governance &amp; delivery</h3><p>Contractual obligations, supplier controls and deployment acceptance gates.</p></article>
+      <article><h3>Scope &amp; threat basis</h3><p>Data classification, ownership, confidentiality and safety-system boundaries.</p></article>
+      <article><h3>Security architecture</h3><p>Identity, access controls, tenant separation, document integrity and training interfaces.</p></article>
+      <article><h3>Security technology</h3><p>Proposed hosting, infrastructure protection, monitoring and development controls.</p></article>
+      <article><h3>Risk &amp; assurance</h3><p>Threat assessments, verification requirements and client acceptance evidence.</p></article>
+      <article><h3>Incident response &amp; recovery</h3><p>Detection, containment, escalation, continuity and recovery scenarios.</p></article>
+      <article><h3>Governance &amp; delivery</h3><p>Contractual obligations, supplier controls and deployment acceptance gates.</p></article>
     </div>
-    <div class="security-document"><div><div class="eyebrow">REFERENCE DOCUMENT</div><h3>Cybersecurity and Information Assurance Programme</h3><p>Security design specification · Version 3.0 · October 2026 · 44 pages</p><p class="security-caution">Design specification only. Proposed security controls are not a claim of implementation, certification or operational approval. This demonstration must not contain restricted client information.</p></div><a class="btn primary" href="CYBER1-PTU.pdf" target="_blank" rel="noopener">View security specification ↗</a></div>
+    <div class="security-document"><div><div class="eyebrow">Reference document</div><h3>Cybersecurity and Information Assurance Programme</h3><p>Security design specification, version 3.0, October 2026 (44 pages)</p><p class="security-caution">Design specification only. Proposed security controls are not a claim of implementation, certification or operational approval. This demonstration must not contain restricted client information.</p></div><a class="btn primary" href="CYBER1-PTU.pdf" target="_blank" rel="noopener">Open the specification (PDF)</a></div>
   </div></section>`;
   shell('security',hero,main);
 }
@@ -1179,7 +1244,7 @@ function requestsPage(){
   const n = s => rows.filter(r => r.status === s).length;
   const statuses = ['All', 'New', 'Under review', 'Information required', 'Accepted for planning', 'Deferred', 'Declined', 'Document issued'];
   const hero = pageHero(crumbs('<span>Document requests</span>'), ROLE === 'contractor' ? 'Contractor requests' : 'AP office register', ROLE === 'contractor' ? 'My document requests' : 'Document requests', ROLE === 'contractor' ? 'Submit a request and follow its progress. An accepted request is not permission to work.' : 'Every safety document starts with a request. Review it and check the programme before any planning begins.',
-    ROLE === 'mgmt' ? '' : `<div class="cta" style="margin-top:22px"><a class="btn primary" href="${U('request-new.html')}">+ New request</a></div>`);
+    ROLE === 'mgmt' ? '' : `<div class="cta" style="margin-top:22px"><a class="btn primary" href="${U('request-new.html')}">New request</a></div>`);
   const main = `<section class="block"><div class="wrap">
     <div class="dashboard-metrics req-metrics" aria-label="Request status">
       ${[['New','New requests'],['Under review','Under review'],['Information required','Information required'],['Accepted for planning','Accepted for planning'],['Deferred','Deferred'],['Declined','Declined']].map(([s,l]) => `<a href="#" data-pick="${esc(s)}"><b>${n(s)}</b><span>${l}</span></a>`).join('')}
@@ -1211,15 +1276,15 @@ function requestsPage(){
 }
 function requestNewPage(){
   const nowStr = stamp();
-  const hero = pageHero(crumbs(`<a href="${U('requests.html')}">Document requests</a>`, '<span>New request</span>'), 'Stage 1 · Request', 'New document request', 'Tell the AP office what you need and when. The AP office reviews every request before any planning begins.');
+  const hero = pageHero(crumbs(`<a href="${U('requests.html')}">Document requests</a>`, '<span>New request</span>'), 'Document request', 'New document request', 'Tell the AP office what you need and when. The AP office reviews every request before any planning begins.');
   const main = `<section class="block"><div class="wrap"><form class="docform" id="rform" novalidate>
-    <div class="fgroup"><h3>1 · Who</h3><div class="fgrid">
+    <div class="fgroup"><h3>Who</h3><div class="fgrid">
       <label class="f"><span>Contractor *</span><select id="r-company"${ROLE === 'contractor' ? ' disabled' : ''}>${opts(CONTRACTORS,'Choose the contractor')}</select></label>
       <label class="f"><span>Requesting person *</span><input id="r-by" type="text" maxlength="80" autocomplete="off"></label>
       <label class="f"><span>Phone or email *</span><input id="r-contact" type="text" maxlength="100" autocomplete="off"></label>
       <label class="f"><span>Proposed recipient (CP) *</span><select id="r-cp">${opts(DATA.cp.filter(c => c.status === 'Active').map(c => [`${c.name} · green lock ${c.id}`, c.id]),'Choose the CP')}</select></label>
     </div></div>
-    <div class="fgroup"><h3>2 · Work</h3><div class="fgrid">
+    <div class="fgroup"><h3>Work</h3><div class="fgrid">
       <label class="f"><span>Document requested *</span><select id="r-doc">${opts(TYPES,'Choose a document')}</select></label>
       <label class="f"><span>Work location *</span><select id="r-loc">${opts([...OPTIONS.hvLoc, ...OPTIONS.lvLoc],'Choose the location')}</select></label>
       <div class="f wide"><span>Equipment * <small>Choose from the list so the programme check can match it. Add every item affected.</small></span>
@@ -1227,7 +1292,7 @@ function requestNewPage(){
       <label class="f wide"><span>Work activity *</span><textarea id="r-work" rows="3" maxlength="500"></textarea></label>
       <label class="f wide"><span>RAMS reference * <small>Demo only. File upload needs secure storage in the live system.</small></span><input id="r-rams" type="text" maxlength="60" autocomplete="off"></label>
     </div></div>
-    <div class="fgroup"><h3>3 · When</h3><div class="fgrid">
+    <div class="fgroup"><h3>When</h3><div class="fgrid">
       <label class="f"><span>Required from *</span><input id="r-start" type="datetime-local"></label>
       <label class="f"><span>Required until *</span><input id="r-end" type="datetime-local"></label>
       <label class="f wide"><span>Notes <small>Optional</small></span><textarea id="r-notes" rows="2" maxlength="500"></textarea></label>
@@ -1531,12 +1596,14 @@ function guidePage(){
   const part = k => tp ? tp.content.querySelector(`[data-k="${k}"]`).innerHTML : '';
   const label = 'System process &amp; application';
   if(key === 'guide'){
-    const hero = pageHero(crumbs(`<span>${label}</span>`), 'Instruction for new starters', 'System process and application', 'How the physical system, the operating procedure and the application work together.');
-    const tiles = GUIDE_NAV.slice(3).map(([h,l,,d],i) => `<a href="${U(h)}"><strong>${String(i+1).padStart(2,'0')} · ${l}</strong><span>${d}</span><i>→</i></a>`).join('');
+    const hero = pageHero(crumbs(`<span>${label}</span>`), 'Training and reference', 'System process and application', 'How the physical system, the operating procedure and the application work together.');
+    const tiles = GUIDE_NAV.slice(3).map(([h,l,,d],i) => `<a href="${U(h)}"><strong>${l}</strong><span>${d}</span><i>→</i></a>`).join('');
     const main = `<section class="block registers-page"><div class="wrap">
-      <a class="control-centre-launch" href="${U('guide-demo-video.html')}"><span class="control-centre-launch-icon" aria-hidden="true">▶</span><span class="control-centre-launch-copy"><span class="eyebrow">VIDEO 1 · WATCH FIRST</span><strong>Site set up demo</strong><span class="control-centre-launch-desc">Cabinets, keys, lock boxes and drawings</span></span><span class="control-centre-launch-arrow" aria-hidden="true">→</span></a>
-      <a class="control-centre-launch" href="${U('guide-app-video.html')}"><span class="control-centre-launch-icon" aria-hidden="true">▶</span><span class="control-centre-launch-copy"><span class="eyebrow">VIDEO 2</span><strong>App system &amp; process</strong><span class="control-centre-launch-desc">How to use the app, step by step</span></span><span class="control-centre-launch-arrow" aria-hidden="true">→</span></a>
-      <div class="registers-intro" style="margin-top:34px"><div><div class="eyebrow">STEP BY STEP</div><h2>Learn the process</h2><p>Work through the sections in order, or go straight to the one you need.</p></div></div>
+      <div class="launch-grid two">
+        <a class="launch" href="${U('guide-demo-video.html')}"><span class="launch-img" style="background-image:url('induction-demo-poster.jpg')" aria-hidden="true"></span><span class="launch-copy"><span class="launch-tag">Video 1</span><strong>Site set up demo</strong><span class="launch-desc">Cabinets, keys, lockout boxes and drawings</span></span><span class="launch-arrow" aria-hidden="true">→</span></a>
+        <a class="launch" href="${U('guide-app-video.html')}"><span class="launch-img" style="background-image:url('app-system-process-poster.jpg')" aria-hidden="true"></span><span class="launch-copy"><span class="launch-tag">Video 2</span><strong>App system and process</strong><span class="launch-desc">Using the application from request to cancellation</span></span><span class="launch-arrow" aria-hidden="true">→</span></a>
+      </div>
+      <div class="registers-intro" style="margin-top:34px"><div><div class="eyebrow">Guidance</div><h2>The process in detail</h2><p>Read the sections in order, or go directly to the one you need.</p></div></div>
       <div class="dashboard-links registers-grid">${tiles}</div></div></section>`;
     shell(key, hero, main); return;
   }
@@ -1560,6 +1627,7 @@ else if(page === 'clearance') clearancePage();
 else if(page === 'equipment') equipmentPage();
 else if(page === 'registers') registersPage();
 else if(page === 'security') securityPage();
+else if(page === 'staff') staffPage();
 else if(page === 'expired') expiredPage();
 else if(page === 'ptw') ptwChooser();
 else if(PAGES[page]) tracker(page);

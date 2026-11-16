@@ -14,7 +14,7 @@ All files sit in one folder. There are no sub-folders.
 
 ## System process and application
 
-The new starter section uses the same header, menu, footer and `styles.css` as the rest of the site. Its pages start with `guide`, and each holds its
+The training section (System process and application) uses the same header, menu, footer and `styles.css` as the rest of the site. Its pages start with `guide`, and each holds its
 content in a `<template>` that `app.js` places inside the shared layout. `guide.js` runs the examples on those pages. `guide-demo-video.html` plays Video 1, `induction-demo.mp4`.
 `guide-app-video.html` plays Video 2, `app-system-process.mp4`. The daily programme takes Power on Requests (POR), Isolation Requests (IR),
 commissioning activities, testing and restrictions, each with a reference, requester and status, and flags overlaps before publishing.
@@ -98,3 +98,12 @@ On the key tracker, the Equipment menu breaks down into:
 New documents and cancellations are saved in that phone's or computer's browser only. A shared register for the
 whole AP office needs an online database behind the site. Example records are for testing and must be replaced
 with verified site records before operational use.
+
+## Version 12
+
+- One header on every page, fixed at the top over the page photography. The Powertec logo in the header and footer returns to the home page.
+- System procedure rewritten as a procedure document: contents, "Carried out by", numbered steps, system record and hold point for each section.
+- Trackers and registers open with a search form. Enter at least one detail (name, company, lock, box or document number) or choose List all.
+- New back office page, `staff.html`, holds staff credentials (ID06, authorisations, training, contact details). CP and AP records show working details only.
+- Labels, buttons and headline numbers reduced; numbered boxes removed; data hall photography added (`dc-*.jpg`, `dc-lines.svg`).
+- Video 1: the spoken phrase "New starter induction" removed from the opening.
