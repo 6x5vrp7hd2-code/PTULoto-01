@@ -234,11 +234,11 @@ function shell(page, heroHtml, mainHtml){
     <a class="menu-primary menu-cyber" href="${U('security.html')}"${page==='security'?' aria-current="page"':''}>Cybersecurity &amp; information assurance</a>`;
   document.body.innerHTML = `
   <header class="site-head"><div class="wrap">
-    <a href="${U('index.html')}" aria-label="Powertec Isolation & Safety Document Control home"><span class="brand"><img class="brand-logo" src="logo-stack.png" alt="Powertec"><span class="brand-name">ISOLATION &amp; SAFETY DOCUMENT CONTROL</span></span></a>
+    ${page === 'home' ? '<span></span>' : `<a class="site-mark" href="${U('index.html')}" aria-label="Powertec home page"><img src="mark.png" alt="Powertec"></a>`}
     <button class="menu-btn" id="openMenu" aria-label="Open menu" aria-expanded="false" aria-controls="menu">${I.burger}</button>
   </div></header>
   <div class="menu" id="menu" hidden role="dialog" aria-label="Menu">
-    <div class="top"><span class="brand"><img class="brand-logo" src="logo-stack.png" alt="Powertec"><span class="brand-name">ISOLATION &amp; SAFETY DOCUMENT CONTROL</span></span><button class="menu-btn" id="closeMenu" aria-label="Close menu">${I.close}</button></div>
+    <div class="top"><a class="site-mark" href="${U('index.html')}" aria-label="Powertec home page"><img src="mark.png" alt="Powertec"></a><button class="menu-btn" id="closeMenu" aria-label="Close menu">${I.close}</button></div>
     <nav aria-label="Main navigation">${nav}</nav>
     <p class="note">Powertec Isolation and Safety Document Control</p>
   </div>
@@ -252,7 +252,7 @@ function shell(page, heroHtml, mainHtml){
       <div class="foot-col"><h3>Safety documents</h3><a href="${U('hvptw.html')}">HV permit to work</a><a href="${U('lvptw.html')}">LV permit to work</a><a href="${U('sft.html')}">Sanction for test</a><a href="${U('loa.html')}">Limitation of access</a></div>
       <div class="foot-col"><h3>Resources</h3><a href="${U('lv-schematic.html')}">Drawings</a><a href="${U('expired.html')}">Expired documents</a><a href="${U('procedure.html')}">Procedure</a><a href="${U('guide.html')}">System process &amp; application</a><a href="${U('guide-demo-video.html')}">Video 1 · Site set up</a><a href="${U('guide-app-video.html')}">Video 2 · App system &amp; process</a><a href="${U('security.html')}">Cybersecurity &amp; information assurance</a></div>`}
     </div>
-    <p class="foot-legal">© ${new Date().getFullYear()} Powertec Utilities Ltd. Registered in England &amp; Wales, company no. 08117942. Version 12. Records require site verification before operational use.</p>
+    <p class="foot-legal">© ${new Date().getFullYear()} Powertec Utilities Ltd. Registered in England &amp; Wales, company no. 08117942. Version 12.1. Records require site verification before operational use.</p>
   </div></footer>${roleBar()}`;
   wireRoleBar();
   const back = document.getElementById('pageBack');
@@ -504,7 +504,7 @@ function tracker(key){
   const main = `<section class="block"><div class="wrap">
     ${key === 'keys' ? keyCascade() : ''}
     ${finderHtml('find', fields, statuses, rows.length, p.title)}
-    ${key === 'cp' || key === 'ap' ? `<p class="finder-note">Authorisations, training records and ID06 details are held in the <a class="plink" href="${U('staff.html')}">staff credentials back office</a>.</p>` : ''}
+    ${key === 'cp' || key === 'ap' ? `<p class="finder-note">Authorisations, training records and ID06 details are held in the <a class="plink txt" href="${U('staff.html')}">staff credentials back office</a>.</p>` : ''}
     <div id="results" hidden><div class="count" id="count"></div>
     <div class="tablebox compact"><table>
       <thead><tr>${p.cols.map(c=>`<th scope="col">${c[1]}</th>`).join('')}<th scope="col"><span style="position:absolute;left:-9999px">Open record</span></th></tr></thead>
@@ -1246,15 +1246,12 @@ function requestsPage(){
   const hero = pageHero(crumbs('<span>Document requests</span>'), ROLE === 'contractor' ? 'Contractor requests' : 'AP office register', ROLE === 'contractor' ? 'My document requests' : 'Document requests', ROLE === 'contractor' ? 'Submit a request and follow its progress. An accepted request is not permission to work.' : 'Every safety document starts with a request. Review it and check the programme before any planning begins.',
     ROLE === 'mgmt' ? '' : `<div class="cta" style="margin-top:22px"><a class="btn primary" href="${U('request-new.html')}">New request</a></div>`);
   const main = `<section class="block"><div class="wrap">
-    <div class="dashboard-metrics req-metrics" aria-label="Request status">
-      ${[['New','New requests'],['Under review','Under review'],['Information required','Information required'],['Accepted for planning','Accepted for planning'],['Deferred','Deferred'],['Declined','Declined']].map(([s,l]) => `<a href="#" data-pick="${esc(s)}"><b>${n(s)}</b><span>${l}</span></a>`).join('')}
+    <div class="toolbar slim">
+      <label class="search">${I.search}<input id="q" type="search" placeholder="Search reference, equipment or contractor" aria-label="Search requests"></label>
     </div>
-    <div class="toolbar">
-      <label class="search">${I.search}<input id="q" type="search" placeholder="Search reference, equipment, contractor…" aria-label="Search requests"></label>
-      <div class="filters" role="group" aria-label="Filter by status">${statuses.map((s,i) => `<button type="button" data-f="${esc(s)}" aria-pressed="${i===0}">${esc(s)}</button>`).join('')}</div>
-    </div>
+    <div class="filters" role="group" aria-label="Filter by status">${statuses.map((s,i) => `<button type="button" data-f="${esc(s)}" aria-pressed="${i===0}">${esc(s)} <small>${s === 'All' ? rows.length : n(s)}</small></button>`).join('')}</div>
     <div class="count" id="count"></div>
-    <div class="tablebox"><table><thead><tr><th>Reference</th><th>Status</th><th>Document</th><th>Equipment</th><th>Contractor</th><th>Start</th>${STAFF ? '<th>Programme check</th>' : ''}<th><span style="position:absolute;left:-9999px">Open</span></th></tr></thead><tbody id="rows"></tbody></table></div>
+    <div class="tablebox compact"><table><thead><tr><th>Reference</th><th>Status</th><th>Document</th><th>Equipment</th><th>Contractor</th><th>Start</th>${STAFF ? '<th>Programme check</th>' : ''}<th><span style="position:absolute;left:-9999px">Open</span></th></tr></thead><tbody id="rows"></tbody></table></div>
   </div></section>`;
   shell('requests', hero, main);
   let q = '', f = 'All';
@@ -1551,9 +1548,9 @@ function equipmentPage(){
   const hero = pageHero(crumbs('<span>Equipment availability</span>'), 'Daily operational control', 'Equipment availability', 'Select an item to see its requests, documents, keys, planned activities and deadlines in one place.');
   const main = `<section class="block"><div class="wrap">${programmeBanner()}
     <p class="expiry-notice" style="margin-top:14px"><strong>Planning indicators only.</strong> These show what is recorded. They are not verified electrical states.</p>
-    <div class="toolbar"><label class="search">${I.search}<input id="q" type="search" placeholder="Search equipment…" aria-label="Search equipment"></label>
-    <div class="filters" role="group" aria-label="Filter by planning status">${filters.map((s,i) => `<button type="button" data-f="${esc(s)}" aria-pressed="${i===0}">${esc(s)}</button>`).join('')}</div></div>
-    <div class="count" id="count"></div><div class="tablebox"><table><thead><tr><th>Equipment</th><th>Group</th><th>System</th><th>Planning status</th><th><span style="position:absolute;left:-9999px">Open</span></th></tr></thead><tbody id="rows"></tbody></table></div></div></section>`;
+    <div class="toolbar slim"><label class="search">${I.search}<input id="q" type="search" placeholder="Search equipment" aria-label="Search equipment"></label></div>
+    <div class="filters" role="group" aria-label="Filter by planning status">${filters.map((s,i) => `<button type="button" data-f="${esc(s)}" aria-pressed="${i===0}">${esc(s)}</button>`).join('')}</div>
+    <div class="count" id="count"></div><div class="tablebox compact"><table><thead><tr><th>Equipment</th><th>Group</th><th>System</th><th>Planning status</th><th><span style="position:absolute;left:-9999px">Open</span></th></tr></thead><tbody id="rows"></tbody></table></div></div></section>`;
   shell('equipment', hero, main);
   let q = '', f = 'All'; const tb = document.getElementById('rows');
   const draw = () => {

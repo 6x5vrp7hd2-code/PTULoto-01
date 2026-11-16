@@ -1063,3 +1063,59 @@ body[data-page="security"] .hero{--photo:url("dc-tray.jpg")}
 .menu{padding-top:env(safe-area-inset-top,0px)!important;background:#0B1016!important}
 .menu .top{padding-block:10px!important;border-bottom:1px solid rgba(255,255,255,.07);margin-bottom:8px}
 .menu .menu-subitems{background:transparent!important}
+
+/* =========================================================================================
+   Version 12.1: no header bar. Powertec mark only (not on the home page); menu button fixed.
+   ========================================================================================= */
+.site-head{position:absolute!important;background:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;border:0!important;pointer-events:none}
+.site-head .wrap{padding-block:16px!important}
+.site-head a,.site-head button{pointer-events:auto}
+.site-mark{display:inline-flex;line-height:0}
+.site-mark img{width:40px;height:auto;filter:drop-shadow(0 1px 6px rgba(0,0,0,.45))}
+.site-head .menu-btn{position:fixed;top:calc(14px + env(safe-area-inset-top,0px));right:max(16px,calc((100vw - 1200px)/2 + 24px));z-index:35;background:rgba(11,16,22,.6);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.18);width:44px;height:44px}
+.site-head .menu-btn svg{width:20px}
+.menu .top{border-bottom:0;padding-block:16px 6px!important}
+.menu .top .site-mark img{width:40px}
+.hero{padding-top:calc(88px + env(safe-area-inset-top,0px))}
+.hero.home{padding-top:calc(64px + env(safe-area-inset-top,0px))!important}
+
+/* Compact search and status filters */
+.toolbar.slim{margin-bottom:10px}
+.search{padding:9px 12px;gap:8px}
+.search input{font-size:14px}
+.search svg{width:16px}
+.filters{display:flex;flex-wrap:nowrap;gap:0;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;border-bottom:1px solid var(--line);margin:0 0 14px}
+.filters::-webkit-scrollbar{display:none}
+.filters button{flex:none;background:none!important;border:0!important;border-bottom:2px solid transparent!important;color:var(--muted)!important;font:500 13px var(--body)!important;letter-spacing:0!important;text-transform:none!important;padding:9px 12px 8px!important;white-space:nowrap}
+.filters button small{font-size:12px;color:var(--dim);margin-left:3px;font-variant-numeric:tabular-nums}
+.filters button[aria-pressed="true"]{color:var(--text)!important;border-bottom-color:var(--orange)!important}
+.filters button[aria-pressed="true"] small{color:var(--orange-ink)}
+.filters button:hover{color:var(--text)!important}
+.count{font-size:12px;text-transform:none;letter-spacing:0;color:var(--dim);margin-bottom:8px}
+
+/* Status summaries as compact lists, not tiles */
+.dashboard-metrics{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;background:none!important;border:0!important;border-top:1px solid var(--line)!important;margin:12px 0 20px!important}
+.dashboard-metrics a{display:flex!important;justify-content:space-between;align-items:baseline;gap:10px;padding:9px 14px 9px 0!important;border:0!important;border-bottom:1px solid var(--line)!important;background:none!important}
+.dashboard-metrics a:nth-child(3n+2),.dashboard-metrics a:nth-child(3n){padding-left:14px!important;border-left:1px solid var(--line)!important}
+.dashboard-metrics a:hover{background:rgba(255,255,255,.03)!important}
+.dashboard-metrics span{order:1;margin:0!important;font:500 13px/1.35 var(--body)!important;text-transform:none!important;letter-spacing:0!important;color:var(--muted)!important}
+.dashboard-metrics b{order:2;font:700 16px var(--body)!important;color:var(--text)!important}
+.dashboard-metrics a.hot b{color:var(--orange-ink)!important}
+@media(max-width:700px){
+  .dashboard-metrics{grid-template-columns:1fr 1fr!important}
+  .dashboard-metrics a{padding:8px 10px 8px 0!important;border-left:0!important}
+  .dashboard-metrics a:nth-child(3n+2),.dashboard-metrics a:nth-child(3n){padding-left:0!important;border-left:0!important}
+  .dashboard-metrics a:nth-child(even){padding-left:12px!important;border-left:1px solid var(--line)!important}
+}
+/* Tighter vertical spacing */
+.hero{padding-bottom:30px!important}
+.hero.home{padding-bottom:40px!important}
+section.block{padding-block:26px 48px!important}
+.universal-back{padding-top:12px!important;padding-bottom:0!important}
+.registers-intro{margin-bottom:14px}
+@media(max-width:820px){td{justify-items:start}td.go{justify-items:start}}
+.hero:not(.home) h1{font-size:clamp(26px,4.2vw,40px)!important;line-height:1.12}
+.hero .lead{font-size:15px;margin-top:10px}
+.hero .cta{justify-content:flex-start}
+.hero .min-h,.hero:not(.home){min-height:0!important}
+.hero .cta{display:flex!important;justify-content:flex-start!important;margin-top:16px!important}.hero .cta .btn{padding:10px 16px;font-size:12px}

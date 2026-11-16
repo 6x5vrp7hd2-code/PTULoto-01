@@ -106,4 +106,5 @@ with verified site records before operational use.
 - Trackers and registers open with a search form. Enter at least one detail (name, company, lock, box or document number) or choose List all.
 - New back office page, `staff.html`, holds staff credentials (ID06, authorisations, training, contact details). CP and AP records show working details only.
 - Labels, buttons and headline numbers reduced; numbered boxes removed; data hall photography added (`dc-*.jpg`, `dc-lines.svg`).
+- Version 12.1: header bar removed; Powertec mark only (not on the home page) with a fixed menu button; compact status filters and summaries.
 - Video 1: the spoken phrase "New starter induction" removed from the opening.
