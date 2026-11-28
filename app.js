@@ -495,10 +495,10 @@ const FIND = {
 const norm = v => String(v || '').toLowerCase().replace(/[\s-]+/g,'');
 function finderHtml(id, fields, statuses, total, what){
   return `<form class="finder" id="${id}" role="search" autocomplete="off">
-    <p class="finder-help">Enter at least one detail to search. ${total} records are held in the ${what}.</p>
+    <p class="finder-help">${total} records in the ${what}. Type to filter.</p>
     <div class="finder-fields">${fields.map((f,i) => `<label class="f"><span>${f[0]}</span><input id="${id}-${i}" type="search" placeholder="${esc(f[1])}" enterkeyhint="search"></label>`).join('')}
       ${statuses ? `<label class="f"><span>Status</span><select id="${id}-st">${opts(statuses,'Any status')}</select></label>` : ''}</div>
-    <div class="finder-actions"><button type="submit" class="btn primary sm">Search</button><button type="button" class="btn ghost sm" data-all>List all</button><button type="button" class="btn ghost sm" data-clear>Clear</button></div>
+    <div class="finder-actions"><button type="submit" class="btn primary sm">Search</button><button type="button" class="btn ghost sm" data-clear>Clear</button></div>
   </form>`;
 }
 function wireFinder(id, fields, rows, onResult, extra = () => false, extraMatch = () => true){
@@ -508,13 +508,12 @@ function wireFinder(id, fields, rows, onResult, extra = () => false, extraMatch 
   const run = () => {
     const vals = inputs.map(x => norm(x.value)), status = st ? st.value : '';
     const any = all || vals.some(Boolean) || status || extra();
-    if(!any){ onResult(null); return; }
+    if(!any){ onResult(rows.filter(extraMatch)); return; }
     onResult(rows.filter(r => (!status || r.status === status) && extraMatch(r) && fields.every((f,i) => !vals[i] || norm(f[2](r)).includes(vals[i]))));
   };
   form.addEventListener('submit', e => { e.preventDefault(); all = false; run(); });
   inputs.forEach(x => x.addEventListener('input', () => { all = false; run(); }));
   if(st) st.addEventListener('change', run);
-  form.querySelector('[data-all]').addEventListener('click', () => { all = true; run(); });
   form.querySelector('[data-clear]').addEventListener('click', () => { all = false; inputs.forEach(x => x.value = ''); if(st) st.value = ''; run(); });
   const qs = new URLSearchParams(location.search);
   if(st && qs.get('status') && [...st.options].some(o => o.value === qs.get('status'))) st.value = qs.get('status');
