@@ -1479,3 +1479,7 @@ body.print-view .sheet{box-shadow:0 1px 6px rgba(0,0,0,.15);min-height:277mm}
 .imp-preview{margin:12px 0}
 .imp-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .imp-list li{display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:var(--fade);padding:10px 12px;font-size:14px}.imp-list li span{color:var(--muted);margin-right:auto}
+/* Checked items are shown as selected, not struck through */
+.checks input:checked + span{color:var(--text)!important;text-decoration:none!important}
+.checks label:has(input:checked){border-color:var(--orange)!important;background:rgba(245,130,32,.10)!important}
+.app-err{position:fixed;left:12px;right:12px;bottom:70px;z-index:200;background:#3a1418;color:#ffd7da;border-left:3px solid #ff6c7a;padding:10px 12px;font-size:13px;border-radius:4px}

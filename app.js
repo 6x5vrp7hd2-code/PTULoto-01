@@ -1005,7 +1005,14 @@ function newDoc(){
     if(n === 4){ review(); refreshProg(); }
     window.scrollTo({top:Math.max(0, $('stepper').getBoundingClientRect().top + scrollY - 90), behavior:'smooth'});
   }
-  $('stNext').addEventListener('click', () => { const e = stepErrors(step), box = $('errors'); if(e.length){ box.innerHTML = `<b>Before continuing:</b><ul>${e.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`; box.hidden = false; return; } goStep(step + 1); });
+  $('stNext').addEventListener('click', () => {
+    const box = $('errors');
+    try {
+      const e = stepErrors(step);
+      if(e.length){ box.innerHTML = `<b>Before continuing:</b><ul>${e.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`; box.hidden = false; box.scrollIntoView({behavior:'smooth', block:'center'}); return; }
+      goStep(step + 1);
+    } catch(err) { box.innerHTML = `<b>Something went wrong moving to the next step.</b> ${esc(err && err.message || err)}`; box.hidden = false; box.scrollIntoView({block:'center'}); }
+  });
   $('stBack').addEventListener('click', () => goStep(step - 1));
   document.querySelectorAll('#stepper li').forEach(li => li.addEventListener('click', () => { if(+li.dataset.s < step) goStep(+li.dataset.s); }));
   goStep(1);
@@ -2513,6 +2520,12 @@ function signInPage(){
 }
 
 /* ---------- Start ---------- */
+window.addEventListener('error', ev => {
+  let t = document.getElementById('appErr');
+  if(!t){ t = document.createElement('div'); t.id = 'appErr'; t.className = 'app-err'; document.body.appendChild(t); }
+  t.textContent = `Something went wrong: ${ev.message || 'unknown error'}. Please send a screenshot of this message.`;
+});
+
 loadState();
 if(!STATE.precautions) STATE.precautions = PREC_SEED.map(p => ({...p}));
 if(!STATE.ruleRefs) STATE.ruleRefs = {};
