@@ -1470,3 +1470,12 @@ body.print-view .sheet{box-shadow:0 1px 6px rgba(0,0,0,.15);min-height:277mm}
 .zoombar button{min-width:38px;height:34px;padding:0 10px;border-radius:4px;border:1px solid rgba(255,255,255,.18);background:rgba(11,16,22,.7);color:var(--text);font:700 15px var(--body);cursor:pointer}
 .picker .zoombar{padding:6px 12px;background:var(--bg,#0D0F12)}
 .dwgs,.dwg,.dwgscroll,.pbody{min-width:0;max-width:100%}.dwgscroll{width:100%}
+/* Import a drawing */
+.legend-key{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:8px}
+.legend-key li{display:flex;align-items:center;gap:10px;font-size:14px}
+.hx{display:inline-grid;place-items:center;width:44px;height:38px;font:700 12px var(--body);font-style:normal;background:#fff;clip-path:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%)}
+.hx.hv{color:#2F6FE0}.hx.lv{color:#B98A00}
+.imp-count{font-size:14px;color:var(--muted);display:flex;gap:8px;align-items:center;flex-wrap:wrap}.imp-count b{color:var(--text);font-size:20px}
+.imp-preview{margin:12px 0}
+.imp-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.imp-list li{display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:var(--fade);padding:10px 12px;font-size:14px}.imp-list li span{color:var(--muted);margin-right:auto}

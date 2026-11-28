@@ -77,6 +77,16 @@ const OUT_OF_SERVICE = {'L-047':'Hasp damaged, replacement ordered'};
 const LB_OUT_OF_SERVICE = {'LB50':'Hinge damaged, withdrawn'};
 
 /* ---------- Registers built from the records ---------- */
+/* ---------- Imported drawings (saved on this device) ----------
+   Drawings imported on the Import a drawing page, with their lock numbers, are added to the
+   drawings and the key tracker here, before the registers are built. */
+const IMPORT_KEY = 'ctl-drawings-v16';
+function loadImported(){ try { return JSON.parse(localStorage.getItem(IMPORT_KEY) || '[]'); } catch(_) { return []; } }
+const IMPORTED = loadImported();
+IMPORTED.forEach(d => {
+  DRAWINGS[d.key] = {title:d.title, kind:'Imported drawing', sys:d.sys, img:d.img, w:d.w, h:d.h, r:d.r || 0.011, view:d.view || Math.max(1600, d.w), imported:true};
+  d.locks.forEach(l => LOCKS.push([l.id, l.n, d.key, l.sys, l.board, l.point, l.x, l.y, {g:'IMP', kind:l.kind}]));
+});
 const DATA = {keys:[], info:[], hvptw:DOCS.hvptw, lvptw:DOCS.lvptw, sft:DOCS.sft, loa:DOCS.loa, cp:CP_LIST, ap:AP_LIST};
 DATA.keys = LOCKS.map(([id,n,dw,sys,plant,label,x,y,meta]) => ({id,n,dw,sys,board:plant,point:label,x,y,meta:meta||{},
   hook:`${sys==='HV'?'C1':'C2'}-${String(n).padStart(3,'0')}`, status:'In cabinet', doc:'', box:'', sld:DRAWINGS[dw].title, cond:OUT_OF_SERVICE[id] || 'Good'}));
@@ -241,7 +251,7 @@ function shell(page, heroHtml, mainHtml){
     ${group('Safety documents', [...(STAFF ? [['new.html','New safety document','new']] : []),['hvptw.html','HV permit to work','hvptw'],['lvptw.html','LV permit to work','lvptw'],['sft.html','Sanction for test','sft'],['loa.html','Limitation of access','loa'],['precautions.html','Additional precautions','precautions']])}
     ${group('People', [['ap.html','AP register','ap'],['cp.html','CP register','cp'],['staff.html','Staff credentials (back office)','staff']])}
     ${group('Trackers', [['info.html','Information tracker','info'],['keys.html','Key tracker','keys']])}
-    ${group('System resources', [['procedure.html','System procedure','procedure'],['lv-schematic.html','Drawings','schematic'],['rules.html','Site safety rules','rules'],['firstaid.html','First aid: electric shock','firstaid']])}
+    ${group('System resources', [['procedure.html','System procedure','procedure'],['lv-schematic.html','Drawings','schematic'],...(IS_SAP ? [['import.html','Import a drawing','import']] : []),['rules.html','Site safety rules','rules'],['firstaid.html','First aid: electric shock','firstaid']])}
     ${group('System process &amp; application', GUIDE_NAV.map(([h,l,k]) => [h,l,k]))}
     <a class="menu-primary menu-cyber" href="${U('security.html')}"${page==='security'?' aria-current="page"':''}>Cybersecurity &amp; information assurance</a>`;
   document.body.innerHTML = `
@@ -430,7 +440,7 @@ function cell(r, key, set){
 /* Key tracker menu: UMS → switch, or UPM → colo → cell → switch, or LV → drawing → plant */
 function keyCascade(){
   return `<div class="cascade" id="cascade">
-    <label class="f"><span>Equipment</span><select id="c1">${opts([['HV · main substations (UMS)','UMS'],['HV · UPMs by colo and cell','UPM'],['LV · drawings and plant','LV']],'All safety locks')}</select></label>
+    <label class="f"><span>Equipment</span><select id="c1">${opts([['HV · main substations (UMS)','UMS'],['HV · UPMs by colo and cell','UPM'],['LV · drawings and plant','LV'],...(IMPORTED.length ? [['Imported drawings','IMP']] : [])],'All safety locks')}</select></label>
     <label class="f" hidden><span id="c2l">Level 2</span><select id="c2"></select></label>
     <label class="f" hidden><span id="c3l">Level 3</span><select id="c3"></select></label>
     <label class="f" hidden><span id="c4l">Level 4</span><select id="c4"></select></label>
@@ -447,12 +457,13 @@ function wireCascade(onChange){
       if(a === 'UMS') show(1,'Substation', uniq(hv.filter(k => k.meta.g==='UMS').map(k => k.meta.ums)), 'All UMS substations');
       else if(a === 'UPM') show(1,'Colo', uniq(hv.filter(k => k.meta.g==='UPM').map(k => k.meta.colo)).map(n => [`Colo ${n}`, String(n)]), 'All colos');
       else if(a === 'LV') show(1,'Drawing', Object.keys(DRAWINGS).filter(d => DRAWINGS[d].sys==='LV').map(d => [DRAWINGS[d].title, d]), 'All LV drawings');
+      else if(a === 'IMP') show(1,'Drawing', IMPORTED.map(d => [d.title, d.key]), 'All imported drawings');
       else show(1,'',null); show(2,'',null); show(3,'',null);
     }
     if(level === 2){
       if(a === 'UMS') show(2,'Switch', b ? uniq(hv.filter(k => k.meta.ums===b).map(k => `${k.meta.sw}|${k.meta.swname}`)).map(v => [v.replace('|',' · '), v.split('|')[0]]) : null, 'All switches');
       else if(a === 'UPM') show(2,'Cell', b ? uniq(hv.filter(k => k.meta.g==='UPM' && String(k.meta.colo)===b).map(k => k.meta.cell)) : null, 'All cells');
-      else if(a === 'LV') show(2,'Plant', b ? uniq(DATA.keys.filter(k => k.dw===b).map(k => k.board)) : null, 'All plant');
+      else if(a === 'LV' || a === 'IMP') show(2,'Plant', b ? uniq(DATA.keys.filter(k => k.dw===b).map(k => k.board)) : null, 'All plant');
       show(3,'',null);
     }
     if(level === 3){
@@ -466,6 +477,7 @@ function wireCascade(onChange){
     if(!a) return true;
     if(a === 'UMS') return k.meta.g==='UMS' && (!b || k.meta.ums===b) && (!c || k.meta.sw===c);
     if(a === 'UPM') return k.meta.g==='UPM' && (!b || String(k.meta.colo)===b) && (!c || k.meta.cell===c) && (!d || k.meta.sw===d);
+    if(a === 'IMP') return k.meta.g==='IMP' && (!b || k.dw===b) && (!c || k.board===c);
     return k.sys==='LV' && (!b || k.dw===b) && (!c || k.board===c);
   };
 }
@@ -831,8 +843,8 @@ function newDoc(){
   function plantOptions(s){
     const list = PLANTS.filter(p => p.sys === s);
     const groups = s === 'HV'
-      ? [['Main substations (UMS)', list.filter(p => p.g === 'UMS')], ...[1,2,3,4,5].map(c => [`Colo ${c} UPMs`, list.filter(p => p.g === 'UPM' && p.colo === c)])]
-      : Object.keys(DRAWINGS).filter(d => DRAWINGS[d].sys === 'LV').map(d => [DRAWINGS[d].title, list.filter(p => p.dw === d)]);
+      ? [['Main substations (UMS)', list.filter(p => p.g === 'UMS')], ...[1,2,3,4,5].map(c => [`Colo ${c} UPMs`, list.filter(p => p.g === 'UPM' && p.colo === c)]), ...Object.keys(DRAWINGS).filter(d => DRAWINGS[d].imported).map(d => [DRAWINGS[d].title, list.filter(p => p.dw === d)])].filter(g => g[1].length)
+      : Object.keys(DRAWINGS).map(d => [DRAWINGS[d].title, list.filter(p => p.dw === d)]).filter(g => g[1].length);
     return `<option value="">Choose ${s} plant</option>` + groups.map(([g, ps]) => `<optgroup label="${esc(g)}">${ps.map(p => { const free = p.ids.filter(id => find(id).r.status === 'In cabinet').length; return `<option value="${esc(p.key)}">${esc(p.name)} · ${free} of ${p.ids.length} free</option>`; }).join('')}</optgroup>`).join('');
   }
   function fillPeople(){
@@ -2351,6 +2363,129 @@ function presencePanel(){
     <p class="hint">Demonstration: only your own status is real. Live online and offline status needs the shared server.</p></section>`;
 }
 
+/* ---------- Import a drawing: find the Controlink legend marks and number them ----------
+   The legend: a hexagon marked HVI (HV point of isolation), HVE (HV earth switch) or LVI (LV point
+   of isolation), with the plant and switch name written beside it as "Plant · Switch".
+   Works on SVG drawings and PDF drawings exported from CAD, where the marks are stored as text.
+   Nothing is numbered until an SAP checks the list and confirms it. */
+const LEGEND = {HVI:{sys:'HV', kind:'Point of isolation'}, HVE:{sys:'HV', kind:'Earth switch'}, LVI:{sys:'LV', kind:'Point of isolation'}};
+function pairMarks(items){
+  const codes = items.filter(t => LEGEND[t.str.trim()]), others = items.filter(t => !LEGEND[t.str.trim()] && t.str.trim());
+  const used = new Set(), out = [];
+  codes.forEach(c => {
+    let best = null, bd = Infinity;
+    others.forEach((t, i) => { if(used.has(i)) return; const dx = t.x0 - c.x1, dy = Math.abs(t.cy - c.cy);
+      if(dx >= -2 && dx < c.h * 8 && dy < c.h * 1.2){ const d = dx + dy * 3; if(d < bd){ bd = d; best = i; } } });
+    if(best != null) used.add(best);
+    const label = best != null ? others[best].str.trim() : '';
+    const [board, point] = label.includes(' · ') ? label.split(' · ').map(x => x.trim()) : ['', label];
+    out.push({code:c.str.trim(), x:c.cx, y:c.cy, label, board, point});
+  });
+  const expected = (items.map(t => (t.str.match(/legend marks:\s*(\d+)/i) || [])[1]).find(Boolean)) || '';
+  return {marks:out.sort((a, b) => a.y - b.y || a.x - b.x), expected};
+}
+async function readSvg(file){
+  const text = await file.text();
+  const holder = document.createElement('div'); holder.style.cssText = 'position:absolute;left:-99999px;top:0;width:2400px';
+  holder.innerHTML = text; document.body.appendChild(holder);
+  const svg = holder.querySelector('svg'); if(!svg){ holder.remove(); throw new Error('This file has no drawing in it.'); }
+  const vb = svg.viewBox && svg.viewBox.baseVal && svg.viewBox.baseVal.width ? svg.viewBox.baseVal : {x:0, y:0, width:+svg.getAttribute('width') || 2000, height:+svg.getAttribute('height') || 1200};
+  svg.setAttribute('width', vb.width); svg.setAttribute('height', vb.height);
+  const sr = svg.getBoundingClientRect(), kx = vb.width / sr.width, ky = vb.height / sr.height;
+  const items = [...svg.querySelectorAll('text')].map(t => { const r = t.getBoundingClientRect(); return {str:t.textContent || '', x0:(r.left - sr.left) * kx, x1:(r.right - sr.left) * kx, cx:(r.left + r.width / 2 - sr.left) * kx, cy:(r.top + r.height / 2 - sr.top) * ky, h:r.height * ky}; });
+  holder.remove();
+  const img = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(text)));
+  return {img, w:vb.width, h:vb.height, items};
+}
+async function readPdf(file){
+  const lib = await import('./pdfjs.min.mjs');
+  lib.GlobalWorkerOptions.workerSrc = new URL('pdfjs.worker.min.mjs', location.href).href;
+  const pdf = await lib.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise, page = await pdf.getPage(1);
+  const base = page.getViewport({scale:1}), scale = Math.min(4, 2400 / base.width), vp = page.getViewport({scale});
+  const c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+  await page.render({canvasContext:c.getContext('2d'), viewport:vp}).promise;
+  const tc = await page.getTextContent();
+  const items = tc.items.filter(t => t.str).map(t => { const [a, b, , , e, f] = lib.Util.transform(vp.transform, t.transform); const h = Math.hypot(a, b) || 10, w = t.width * scale;
+    return {str:t.str, x0:e, x1:e + w, cx:e + w / 2, cy:f - h * 0.35, h}; });
+  return {img:c.toDataURL('image/jpeg', 0.82), w:c.width, h:c.height, items, pages:pdf.numPages};
+}
+function importPage(){
+  if(!IS_SAP){ restrictedPage(); return; }
+  const hero = pageHero(crumbs(`<a href="${U('lv-schematic.html')}">Drawings</a>`, '<span>Import</span>'), 'Drawings', 'Import a drawing', 'Upload a drawing marked with the Controlink legend. The app finds every mark, gives each point a lock number and adds the drawing to the system once an SAP has checked the list.');
+  const nextNo = sys => DATA.keys.filter(k => k.sys === sys).reduce((m, k) => Math.max(m, k.n), 0) + 1;
+  const main = `<section class="block"><div class="wrap">
+    <div class="fgroup"><h3>The legend</h3><ul class="legend-key"><li><i class="hx hv">HVI</i>HV point of isolation</li><li><i class="hx hv">HVE</i>HV earth switch</li><li><i class="hx lv">LVI</i>LV point of isolation</li></ul>
+      <p class="hint">Write the plant and switch name next to each mark as <b>Plant · Switch</b>, for example "RMU Alpha · Ring switch 1". Add "Legend marks: <i>number</i>" to the title block so the app can check nothing was missed. Works with SVG drawings and PDF drawings exported from CAD. A scanned or photographed drawing cannot be read this way.</p>
+      <p class="hint">Demonstration drawing: <a class="plink txt" href="demo-drawing.pdf" download>PDF</a> · <a class="plink txt" href="demo-drawing.svg" download>SVG</a> (an invented network).</p></div>
+    <div class="fgroup"><h3>Upload</h3><div class="fgrid">
+      <label class="f"><span>Drawing file (PDF or SVG) *</span><input id="i-file" type="file" accept=".pdf,.svg,application/pdf,image/svg+xml"></label>
+      <label class="f"><span>Drawing title *</span><input id="i-title" type="text" maxlength="80"></label>
+      <label class="f"><span>Number of marks expected <small>From the title block if it is there</small></span><input id="i-exp" type="number" min="0" inputmode="numeric"></label>
+    </div><p class="errors" id="iErr" hidden></p><p class="hint" id="iBusy" hidden>Reading the drawing…</p></div>
+    <div id="iResult"></div>
+    <div class="fgroup"><h3>Imported drawings on this device</h3>${IMPORTED.length ? `<ul class="imp-list">${IMPORTED.map(d => { const inUse = DATA.keys.some(k => k.dw === d.key && k.doc); return `<li><b>${esc(d.title)}</b><span>${d.locks.length} locks · ${esc(shortStampFull(d.at))}</span><a class="btn ghost small" href="${U('lv-schematic.html')}#dwg-${esc(d.key)}">View</a>${inUse ? '<span class="hint">Locks in use</span>' : `<button type="button" class="btn ghost small" data-del="${esc(d.key)}">Remove</button>`}</li>`; }).join('')}</ul>` : '<p class="hint">None yet.</p>'}</div>
+  </div></section>`;
+  shell('import', hero, main);
+  const $ = id => document.getElementById(id);
+  let found = null;
+  document.querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', () => {
+    if(!confirm('Remove this drawing and its lock numbers from this device?')) return;
+    try { localStorage.setItem(IMPORT_KEY, JSON.stringify(IMPORTED.filter(d => d.key !== b.dataset.del))); } catch(_){}
+    location.reload();
+  }));
+  $('i-file').addEventListener('change', async () => {
+    const f = $('i-file').files[0], err = $('iErr'); err.hidden = true; $('iResult').innerHTML = ''; if(!f) return;
+    $('i-title').value = $('i-title').value || f.name.replace(/\.(pdf|svg)$/i, '').replace(/[-_]+/g, ' ');
+    $('iBusy').hidden = false;
+    try {
+      const isPdf = /pdf$/i.test(f.type) || /\.pdf$/i.test(f.name);
+      const d = isPdf ? await readPdf(f) : await readSvg(f);
+      const p = pairMarks(d.items);
+      if(p.expected && !$('i-exp').value) $('i-exp').value = p.expected;
+      found = {...d, ...p, name:f.name};
+      drawResult();
+    } catch(e) { err.textContent = `The drawing could not be read: ${e.message || e}`; err.hidden = false; }
+    $('iBusy').hidden = true;
+  });
+  $('i-exp').addEventListener('input', () => { if(found) drawResult(); });
+  function numbered(){
+    const n = {HV:nextNo('HV'), LV:nextNo('LV')};
+    return found.marks.map(m => { const sys = LEGEND[m.code].sys, num = n[sys]++; return {...m, sys, n:num, id:`${sys === 'HV' ? 'H' : 'L'}-${String(num).padStart(3, '0')}`}; });
+  }
+  function drawResult(){
+    const list = numbered(), exp = +$('i-exp').value || 0;
+    const noLabel = list.filter(m => !m.label), dup = list.filter((m, i) => m.label && list.findIndex(x => x.label === m.label && x.code === m.code) !== i);
+    const count = {HVI:0, HVE:0, LVI:0}; list.forEach(m => count[m.code]++);
+    const okCount = !exp || exp === list.length;
+    const issues = [...(okCount ? [] : [`${list.length} marks found but ${exp} expected. Check the drawing for missed or extra marks before confirming.`]),
+      ...noLabel.map(m => `${m.id} (${m.code}) has no name beside it.`), ...dup.map(m => `${m.id}: "${esc(m.label)}" appears more than once.`)];
+    $('iResult').innerHTML = `<div class="fgroup"><h3>Found on the drawing</h3>
+      <p class="imp-count"><b>${list.length}</b> marks · HV isolation ${count.HVI} · HV earth ${count.HVE} · LV isolation ${count.LVI}${exp ? ` · expected ${exp} ${okCount ? '<span class="chip s-good">Count matches</span>' : '<span class="chip s-crit">Count does not match</span>'}` : ''}</p>
+      ${issues.length ? `<div class="notice-warn"><b>Check before confirming:</b><ul>${issues.map(x => `<li>${x}</li>`).join('')}</ul></div>` : ''}
+      <div class="imp-preview">${previewHtml(list)}</div>
+      <div class="tablebox compact"><table><thead><tr><th>Lock</th><th>Mark</th><th>Plant</th><th>Switch</th></tr></thead><tbody>${list.map(m => `<tr><td>${pill(m.id)}</td><td>${esc(LEGEND[m.code].kind)}</td><td>${esc(m.board || '—')}</td><td>${esc(m.point || '—')}</td></tr>`).join('')}</tbody></table></div>
+      ${rulesList([['', 'I have checked the list against the drawing. Every point of isolation and earth switch is marked, named and numbered correctly.']])}
+      <p class="errors" id="cErr" hidden></p><button type="button" class="btn primary" id="iSave"${list.length ? '' : ' disabled'}>Confirm and add ${list.length} locks</button></div>`;
+    $('iSave').addEventListener('click', () => {
+      const e2 = $('cErr'), fail = m => { e2.textContent = m; e2.hidden = false; };
+      if(!$('i-title').value.trim()) return fail('Enter the drawing title.');
+      if(!document.querySelector('#iResult .achk').checked) return fail('Confirm you have checked the list.');
+      if(!okCount) return fail('The number of marks does not match. Correct the drawing or the expected number.');
+      if(noLabel.length) return fail('Every mark needs a name beside it.');
+      const key = 'imp' + Date.now().toString(36), title = $('i-title').value.trim();
+      const sysSet = [...new Set(list.map(m => m.sys))];
+      const rec = {key, title, at:stamp(), by:ME.id, img:found.img, w:found.w, h:found.h, r:0.011, view:Math.max(1600, Math.round(found.w)), sys:sysSet.length > 1 ? 'HV & LV' : sysSet[0],
+        locks:list.map(m => ({id:m.id, n:m.n, sys:m.sys, board:m.board || title, point:m.code === 'HVE' ? `${m.point || m.label} · earth switch` : (m.point || m.label), x:Math.round(m.x), y:Math.round(m.y), kind:m.code}))};
+      try { localStorage.setItem(IMPORT_KEY, JSON.stringify([...IMPORTED, rec])); }
+      catch(_) { return fail('This device has no room left to store the drawing. Remove an imported drawing and try again.'); }
+      location.href = U('lv-schematic.html') + '#dwg-' + key;
+    });
+  }
+  function previewHtml(list){
+    const D = {w:found.w, h:found.h};
+    return `<div class="dwgscroll"><div class="dwgbox" data-dw="_preview" style="--dw:${Math.max(1600, Math.round(found.w))}px;--r:0.011;aspect-ratio:${D.w}/${D.h}"><img src="${found.img}" alt="Drawing preview">${list.map(m => `<span class="lk ${m.sys === 'HV' ? 'hv' : 'lv'}" style="left:${(m.x / D.w * 100).toFixed(3)}%;top:${(m.y / D.h * 100).toFixed(3)}%">${m.n}</span>`).join('')}</div></div>`;
+  }
+}
 /* ---------- Sign-in ---------- */
 function signInPage(){
   document.title = 'Sign in · Controlink by Powertec';
@@ -2397,6 +2532,7 @@ else if(page === 'oprec') opRecPage();
 else if(page === 'precautions') precautionsPage();
 else if(page === 'rules') rulesPage();
 else if(page === 'firstaid') firstAidPage();
+else if(page === 'import') importPage();
 else if(page.startsWith('guide')) guidePage();
 else if(page === 'requests') requestsPage();
 else if(page === 'requestnew') requestNewPage();
