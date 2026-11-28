@@ -337,7 +337,6 @@ function drawExpired(){
 
 /* ---------- Home ---------- */
 function home(){
-  let seen = false; try { seen = sessionStorage.getItem('ctl-intro') === '1'; sessionStorage.setItem('ctl-intro', '1'); } catch(_){}
   const docs = allDocs(), live = docs.filter(d => HOLDING.includes(d.status)).length, pending = docs.filter(d => d.status === 'Pending issue').length;
   const openReq = STATE.requests.filter(r => OPEN_STATUSES.includes(r.status) && (ROLE !== 'requester' || r.company === MY_COMPANY)).length;
   const openOp = STATE.opRequests.filter(o => OP_OPEN.includes(o.status) && (ROLE !== 'requester' || o.company === MY_COMPANY)).length;
@@ -346,7 +345,7 @@ function home(){
     : `<a class="btn primary" href="${U('requests.html')}">Review requests ${I.arrow}</a>${STAFF ? `<a class="btn ghost" href="${U('new.html')}">New safety document</a>` : ''}`;
   const hero = `
   <section class="hero home"><div class="wrap">
-    <div class="intro${seen ? ' quick' : ''}" aria-label="Controlink by Powertec">
+    <div class="intro" id="intro" aria-label="Controlink by Powertec" title="Tap to skip">
       <div class="intro-face i-pt" aria-hidden="true"><img src="logo-stack.png" alt="" class="i-pt-logo"><div class="i-pt-services">UTILITIES <span>|</span> CRITICAL INFRASTRUCTURE <span>|</span> TRAINING</div></div>
       <div class="intro-face i-ctl" aria-hidden="true">${CTL_LOCKUP}</div>
       <div class="intro-face i-wel">
@@ -365,6 +364,7 @@ function home(){
   const main = `<section class="block dashboard-block" id="site-dashboard"><div class="wrap"><div class="launch-grid">${launch('registers.html','Operational overview','Control centre','Live status, today\'s programme and every register','dc-switchboard.jpg')}${launch('programme.html','Today','Daily programme','Published activities, deadlines and restrictions','dc-ups.jpg')}${launch('requests.html','Requests','Requests','Document, isolation and energisation requests','dc-tray.jpg')}${launch('guide.html','Training','System process and application','How the system works, with two demonstration videos','dc-hall.jpg')}</div></div></section>`;
   shell('home', hero, main);
   wirePhoto('myPhoto', ME.id);
+  const intro = document.getElementById('intro'); if(intro) intro.addEventListener('click', e => { if(!intro.classList.contains('quick') && !e.target.closest('a,button')) intro.classList.add('quick'); });
   setInterval(() => { refreshExpiryAlert(); const el = document.querySelector('.clearance-alert'); if(el) el.outerHTML = clearanceAlert(); }, 15000);
   document.addEventListener('visibilitychange', () => { if(!document.hidden) refreshExpiryAlert(); });
 }
