@@ -264,7 +264,7 @@ function shell(page, heroHtml, mainHtml){
       <div class="foot-col"><h3>Safety documents</h3><a href="${U('hvptw.html')}">HV permit to work</a><a href="${U('lvptw.html')}">LV permit to work</a><a href="${U('sft.html')}">Sanction for test</a><a href="${U('loa.html')}">Limitation of access</a><a href="${U('precautions.html')}">Additional precautions</a></div>
       <div class="foot-col"><h3>Resources</h3><a href="${U('lv-schematic.html')}">Drawings</a><a href="${U('expired.html')}">Expired documents</a><a href="${U('procedure.html')}">Procedure</a><a href="${U('guide.html')}">System process &amp; application</a><a href="${U('guide-demo-video.html')}">Video 1 · Site set up</a><a href="${U('guide-app-video.html')}">Video 2 · App system &amp; process</a><a href="${U('rules.html')}">Site safety rules</a><a href="${U('firstaid.html')}">First aid</a><a href="${U('security.html')}">Cybersecurity &amp; information assurance</a></div>`}
     </div>
-    <p class="foot-legal">© 2012 Powertec Utilities Ltd. Registered in England &amp; Wales, company no. 08197024. Controlink by Powertec, Version 14. Records require site verification before operational use.</p>
+    <p class="foot-legal">© 2012 Powertec Utilities Ltd. Registered in England &amp; Wales, company no. 08197024. Controlink by Powertec, Version 15. Records require site verification before operational use.</p>
   </div></footer>${roleBar()}`;
   wireRoleBar();
   const back = document.getElementById('pageBack');
@@ -335,14 +335,18 @@ function home(){
     </div>
     <div class="home-system-title">
       <div class="kicker">System and process platform</div>
-      <h1 class="mega">Controlink<span class="by"> by Powertec</span></h1>
-      <p class="lead">Isolation and safety document control: keys, locks, lockout boxes, safety documents and requests for the AP office, kept in one record.</p>
+      <h1 class="mega">Isolation &amp;<br>Safety Document Control</h1>
+      <p class="lead">Keys, locks, lockout boxes and safety documents for the AP office, kept in one record.</p>
     </div>
-    ${ME ? `<div class="home-expiry-position">${expiryAlert()}${clearanceAlert()}</div>` : ''}
+    <div class="ctl-intro" aria-label="Controlink by Powertec">${CTL_LOCKUP}</div>
+    <div class="greet"><button type="button" class="avatar xl" id="myPhoto" title="Add or change your photograph">${avatar(ME.id)}</button><div><span class="greet-hi">${greeting()},</span><b>${esc(shortName(ME))}</b><small>${esc(roleName())}</small></div></div>
+    <div class="home-expiry-position">${expiryAlert()}${clearanceAlert()}</div>
+    <div class="home-presence">${presencePanel()}</div>
   </div></section>`;
   const launch = (href, tag, title, desc, img) => `<a class="launch" href="${U(href)}"><span class="launch-img" style="background-image:url('${img}')" aria-hidden="true"></span><span class="launch-copy"><span class="launch-tag">${tag}</span><strong>${title}</strong><span class="launch-desc">${desc}</span></span><span class="launch-arrow" aria-hidden="true">→</span></a>`;
   const main = `<section class="block dashboard-block" id="site-dashboard"><div class="wrap"><div class="launch-grid">${launch('registers.html','Operational overview','Control centre','Live status, today\'s programme and every register','dc-switchboard.jpg')}${launch('programme.html','Today','Daily programme','Published activities, deadlines and restrictions','dc-ups.jpg')}${launch('requests.html','Requests','Requests','Document, isolation and energisation requests','dc-tray.jpg')}${launch('guide.html','Training','System process and application','How the system works, with two demonstration videos','dc-hall.jpg')}</div></div></section>`;
   shell('home', hero, main);
+  wirePhoto('myPhoto', ME.id);
   setInterval(() => { refreshExpiryAlert(); const el = document.querySelector('.clearance-alert'); if(el) el.outerHTML = clearanceAlert(); }, 15000);
   document.addEventListener('visibilitychange', () => { if(!document.hidden) refreshExpiryAlert(); });
 }
@@ -358,6 +362,7 @@ function registersPage(){
   const next = [...today].sort((a,b) => String(a.at).localeCompare(String(b.at))).filter(a => actEnd(a) >= Date.now()).slice(0,5);
   const main = `<section class="block registers-page"><div class="wrap">
     ${programmeBanner()}
+    ${presencePanel()}
     <div class="dashboard-metrics cc-metrics" aria-label="Site operational status">
       ${tile('requests.html',reqs.filter(r => r.status === 'New').length,'New document requests')}
       ${tile('requests.html',reqs.filter(r => r.status === 'Under review').length,'Under review')}
@@ -561,11 +566,12 @@ function staffPage(){
     box.hidden = !found; if(!found) return;
     count.textContent = `${found.length} of ${people.length} records`;
     list.innerHTML = found.length ? found.slice(0, 200).map(r => `<article class="cred">
-      <header><div><a class="plink" href="${recUrl(r.id)}">${esc(r.name)}</a><span>${r.kind === 'cp' ? `Competent person ${pill(r.id)}` : `${esc(r.role)} <span class="mono">${esc(r.id)}</span>`}</span></div>${chip(r.status)}</header>
+      <header><span class="avatar md">${avatar(r.id)}</span>${IS_SAP || r.id === ME.id ? `<button type="button" class="photo-btn" data-photo="${esc(r.id)}">${photoOf(r.id) ? 'Change photo' : 'Add photo'}</button>` : ''}<div><a class="plink" href="${recUrl(r.id)}">${esc(r.name)}</a><span>${r.kind === 'cp' ? `Competent person ${pill(r.id)}` : `${esc(r.role)} <span class="mono">${esc(r.id)}</span>`}</span></div>${chip(r.status)}</header>
       <dl>${row('Company', esc(r.company))}${row('ID06 card', mono(r.id06))}${row('Authorised for', esc(r.kind === 'cp' ? r.scope : `${r.auth || ''}${r.voltage ? `, ${r.voltage}` : ''}`))}
         ${r.kind === 'cp' ? row('Training completed', mono(r.trained)) : row('Authorisation date', mono(r.authDate))}${row('Authorised by', esc(r.authBy))}${row('Authorised until', mono(r.expiry))}
         ${r.kind === 'ap' ? row('Cabinet 4 key', esc(r.cab4 || 'Personal copy, signed for')) : ''}${row('Phone', r.phone ? mono(r.phone) : '<span class="missing-contact">Not recorded</span>')}${row('Email', r.email ? mono(r.email) : '<span class="missing-contact">Not recorded</span>')}</dl></article>`).join('')
       : '<p class="empty-box">No records match. Check the details entered or clear the search.</p>';
+    list.querySelectorAll('[data-photo]').forEach(b => wirePhoto(b, b.dataset.photo));
   })();
 }
 
@@ -602,11 +608,9 @@ function record(){
   }
   if(DOC_SETS.includes(set)){
     title = set === 'loa' ? r.area : r.work;
-    body = fields([[`${DOC_NAME[set]} no.`,mono(r.id)],['Status',chip(r.status)],...(r.request ? [['Document request',reqLink(r.request)]] : []),['Prepared by',r.preparedBy ? apLink(r.preparedBy) : '—'],['Issued by',r.ap ? apLink(r.ap) : 'Not yet issued'],[set === 'loa' ? 'Recipient' : 'Competent person',cpLink(recipientId(r))],
-      ...(set === 'loa' ? [['Linked permit',link(r.ptw)]] : [['System',sys(r.sys)],['Lockout box and red lock',r.box ? link(r.box) : ''],['Green CP locks',r.plocks && r.plocks.length ? linkList(r.plocks) : ''],['Limitation of access',link(r.loa)],...(r.xref ? [['Cross-referenced permit',link(r.xref)]] : [])]),
-      ['Issued',mono(r.issued)],['Planned finish',mono(r.expiry)],...(r.cancelledBy ? [['Cancelled by',apLink(r.cancelledBy)],['Cancelled at',mono(r.cancelledAt)]] : [])])
-      + `<div class="doc-tools">${printLink(r.id)}<a class="btn ghost small" href="${U('firstaid.html')}">First aid</a></div>${docSheet(r, set)}`;
-    side = docActions(r, set) + cpPanel(recipientId(r), set === 'loa' ? 'Recipient' : 'Competent person') + logPanel(r.id);
+    const facts = [set === 'loa' ? '' : `Box ${r.box ? link(r.box) : '—'}`, `${set === 'loa' ? 'Recipient' : 'CP'} ${cpLink(recipientId(r))}`, r.request ? `Request ${reqLink(r.request)}` : '', r.xref ? `Cross-ref ${link(r.xref)}` : ''].filter(Boolean);
+    body = `<p class="doc-facts">${facts.join('<span>·</span>')}</p>${docActions(r, set)}<div class="doc-tools">${printLink(r.id)}<a class="btn ghost small" href="${U('firstaid.html')}">First aid</a></div>${docSheet(r, set)}`;
+    side = cpPanel(recipientId(r), set === 'loa' ? 'Recipient' : 'Competent person') + logPanel(r.id);
   }
   if(set === 'cp'){
     title = r.name;
@@ -730,11 +734,12 @@ function newDoc(){
   const precItems = () => activePrecautions().map(p => `<li><label><input type="checkbox" class="prec" value="${esc(p.id)}"><span>${esc(p.text)}${p.ref ? ` <span class="rref">Rule ${esc(p.ref)}</span>` : ''}${p.ce ? ' <span class="rref ce">Control Engineer informed</span>' : ''}</span></label></li>`).join('');
   const main = `<section class="block"><div class="wrap">
     <form class="docform" id="docform" novalidate>
-      <div class="fgroup"><h3>Accepted request</h3><div class="fgrid">
+      <ol class="stepper" id="stepper"><li data-s="1"><b>1</b>Request</li><li data-s="2"><b>2</b>Isolation</li><li data-s="3"><b>3</b>Precautions and people</li><li data-s="4"><b>4</b>Check and save</li></ol>
+      <div class="fgroup" data-step="1"><h3>Accepted request</h3><div class="fgrid">
         <label class="f wide"><span>Document request * <small>A safety document can only start from a request accepted for planning.</small></span><select id="f-req">${opts(STATE.requests.filter(r => r.status === 'Accepted for planning').map(r => [`${r.id} · ${docTypeShort(r.doc)} · ${r.company} · ${r.equip.map(eqName).join(', ')}`, r.id]), 'Choose an accepted request')}</select></label>
         <div class="f wide req-summary" id="reqSummary" hidden></div>
       </div></div>
-      <div class="fgroup"><h3>Document</h3><div class="fgrid">
+      <div class="fgroup" data-step="1"><h3>Document</h3><div class="fgrid">
         <label class="f"><span>Document type *</span><select id="f-type">${opts(TYPES,'Choose a document type')}</select></label>
         <label class="f" data-for="HVPTW LVPTW SFT"><span>Work to be carried out *</span><select id="f-work"></select></label>
         <label class="f" data-for="SFT"><span>Test *</span><select id="f-test">${opts(OPTIONS.sftTest,'Choose the test')}</select></label>
@@ -745,15 +750,15 @@ function newDoc(){
         <label class="f wide" data-for="LOA"><span>Work to be done *</span><textarea id="f-loawork" rows="2" maxlength="400"></textarea></label>
         <label class="f" data-for="LOA"><span>Linked permit</span><select id="f-ptw"></select></label>
       </div></div>
-      <div class="fgroup"><h3>Task duration</h3><div class="fgrid">
+      <div class="fgroup" data-step="1"><h3>Task duration</h3><div class="fgrid">
         <label class="f"><span>Start *</span><input id="f-start" type="datetime-local"></label>
         <label class="f"><span>Planned finish *</span><input id="f-end" type="datetime-local"></label>
       </div></div>
-      <div class="fgroup" data-for="HVPTW LVPTW SFT"><h3>Section of apparatus made safe</h3><div class="fgrid">
+      <div class="fgroup" data-step="2" data-for="HVPTW LVPTW SFT"><h3>Section of apparatus made safe</h3><div class="fgrid">
         <label class="f wide"><span>The section of apparatus that has been made safe in accordance with site electrical safety rules is as follows * <small>Written by the SAP. Check it against the equipment listed below.</small></span><textarea id="f-section" rows="4" maxlength="800"></textarea></label>
         <div class="f wide"><span>For checking: equipment on the request and plant of every selected point</span><ul class="secref" id="secRef"></ul></div>
       </div></div>
-      <div class="fgroup" data-for="HVPTW LVPTW SFT"><h3>Points of isolation</h3><div class="fgrid">
+      <div class="fgroup" data-step="2" data-for="HVPTW LVPTW SFT"><h3>Points of isolation</h3><div class="fgrid">
         <label class="f wide" data-for="SFT"><span>System * <small>A sanction for test can be HV, LV or both.</small></span><select id="f-sys">${opts([['HV','HV'],['LV','LV'],['HV and LV','HV,LV']],'Choose HV, LV or both')}</select></label>
         <div class="f" id="wrap-hv" hidden><span><i class="dot hv"></i>HV plant * <small>Opens the HV drawing.</small></span>
           <div class="addrow"><select id="f-plant-hv"></select><button type="button" class="btn ghost small" data-open="hv">Drawing</button></div></div>
@@ -762,22 +767,22 @@ function newDoc(){
         <label class="f"><span>Lockout box * <small>Every key goes into this box, locked with its own red lock of the same number.</small></span><select id="f-box"></select></label>
         <div class="f wide"><span>Points of isolation selected <small>Tap switch and circuit breaker lock numbers on the drawing.</small></span><div id="poiTable"></div></div>
       </div></div>
-      <div class="fgroup" id="cmeGroup" hidden><h3>Circuit main earths</h3><div class="fgrid">
+      <div class="fgroup" data-step="2" id="cmeGroup" hidden><h3>Circuit main earths</h3><div class="fgrid">
         <div class="f wide"><span>Circuit main earths selected <small>Choose the plant above, then tap earth switch lock numbers on the drawing.</small></span>
           <div class="addrow"><button type="button" class="btn ghost small" id="openCme">Choose circuit main earths on the drawing</button></div><div id="cmeTable"></div></div>
       </div></div>
-      <div class="fgroup" data-for="LOA"><h3>Safety precautions applicable</h3><div class="fgrid">
+      <div class="fgroup" data-step="2" data-for="LOA"><h3>Safety precautions applicable</h3><div class="fgrid">
         <label class="f wide"><span>a) Plant and apparatus *</span><textarea id="f-pplant" rows="2" maxlength="400"></textarea></label>
         <label class="f wide"><span>b) Environment</span><textarea id="f-penv" rows="2" maxlength="400"></textarea></label>
         <label class="f wide"><span>c) Access / general *</span><textarea id="f-paccess" rows="2" maxlength="400">${esc(OPTIONS.loaBounds[0])}</textarea></label>
         <label class="inline-check wide"><input type="checkbox" id="f-cerec"><span>The Control Engineer must record this LOA ${refTag('loaCe')}</span></label>
       </div></div>
-      <div class="fgroup"><h3>Additional precautions</h3><div class="fgrid">
+      <div class="fgroup" data-step="3"><h3>Additional precautions</h3><div class="fgrid">
         <div class="f wide"><span>Choose every precaution that applies</span><ul class="checks cancel-checks prec-list" id="precList">${precItems()}</ul></div>
         ${IS_SAP ? `<div class="f wide"><span>Precaution not listed <small>Added to the list for future documents.</small></span><div class="addrow"><input id="f-newprec" type="text" maxlength="300"><button type="button" class="btn ghost small" id="addPrec">Add</button></div></div>` : '<p class="hint wide">Only an SAP can add a precaution to the list.</p>'}
         <label class="f wide"><span>Further detail <small>Optional, printed under the list</small></span><textarea id="f-precnote" rows="2" maxlength="400"></textarea></label>
       </div></div>
-      <div class="fgroup"><h3>People</h3><div class="fgrid">
+      <div class="fgroup" data-step="3"><h3>People</h3><div class="fgrid">
         <div class="f"><span>Prepared by</span><p class="static">${esc(ME.name)} · ${esc(roleName())}</p></div>
         <label class="f"><span><b data-cp-label>Competent person *</b></span><select id="f-cp"></select></label>
         <div class="f wide" data-for="HVPTW LVPTW SFT"><span>Working party <small>Each CP fits their own green lock to the box.</small></span>
@@ -785,9 +790,9 @@ function newDoc(){
         <label class="f wide" data-for="HVPTW LVPTW"><span>Cross-reference <small>Another permit for a different working party on the same apparatus. ${refTag('parties')}</small></span><select id="f-xref"></select></label>
         <div class="cpcard wide" id="cpPreview" hidden></div>
       </div></div>
-      <div id="progCheck"></div>
+      <div data-step="4"><div class="fgroup"><h3>Check before saving</h3><div id="review"></div></div><div id="progCheck"></div></div>
       <div class="errors" id="errors" role="alert" hidden></div>
-      <div class="formfoot"><button type="submit" class="btn primary">Save prepared document ${I.arrow}</button><a class="btn ghost" href="${U('index.html')}">Cancel</a></div>
+      <div class="formfoot"><button type="button" class="btn ghost" id="stBack">Back</button><button type="button" class="btn primary" id="stNext">Next ${I.arrow}</button><button type="submit" class="btn primary" id="stSave">Save prepared document ${I.arrow}</button></div>
       <p class="hint">Saved on this phone or computer only. The keys are recorded as with the AP until the document is issued.</p>
     </form></div></section>`;
   shell('new', hero, main);
@@ -933,6 +938,42 @@ function newDoc(){
   });
   if(TYPES.some(t => t[1] === qType)) $('f-type').value = qType;
   show(); fillWp();
+  let step = 1;
+  const stepErrors = n => {
+    const t = type(), e = [], v = id => String($(id).value).trim();
+    if(n === 1){
+      if(!v('f-req')) e.push('Choose an accepted document request.'); if(!t) e.push('Choose a document type.');
+      const st = fromInput($('f-start').value), en = fromInput($('f-end').value);
+      if(!st || !en) e.push('Enter the start and planned finish.'); else if(expiryMillis(en) <= expiryMillis(st)) e.push('The planned finish must be after the start.');
+      if(t && t !== 'LOA'){ if(!v('f-work')) e.push('Choose the work.'); if(!v('f-loc')) e.push('Choose the location.'); if(t === 'SFT' && (!v('f-test') || !v('f-sys'))) e.push('Choose the test and the system.'); }
+      if(t === 'LOA' && ['f-area','f-loatype','f-access','f-loawork'].some(id => !v(id))) e.push('Complete the location, type of access or work, access to, and work to be done.');
+    }
+    if(n === 2){
+      if(t !== 'LOA'){ if(v('f-section').length < 10) e.push('Write the section of apparatus that has been made safe.'); if(!poi.length) e.push('Select the points of isolation on the drawing.'); if(t === 'HVPTW' && !cme.length) e.push('Select the circuit main earths on the drawing.'); if(!v('f-box')) e.push('Choose a lockout box.'); }
+      else if(!v('f-pplant') || !v('f-paccess')) e.push('Enter the plant and apparatus, and the access and general precautions.');
+    }
+    if(n === 3 && !v('f-cp')) e.push(t === 'LOA' ? 'Choose the recipient.' : 'Choose the competent person.');
+    return e;
+  };
+  function review(){
+    const t = type(), r = reqById($('f-req').value), cp = cpById($('f-cp').value), precs = document.querySelectorAll('.prec:checked').length;
+    const rows = [['Document', docTypeName(t)], ['Request', r ? r.id : '—'], ['Task duration', `${shortStampFull(fromInput($('f-start').value))} to ${shortStampFull(fromInput($('f-end').value))}`],
+      ...(t !== 'LOA' ? [['Points of isolation', poi.join(', ') || '—'], ...(cmeOn() ? [['Circuit main earths', cme.join(', ') || '—']] : []), ['Lockout box', $('f-box').value || '—']] : [['Location', $('f-area').value]]),
+      ['Additional precautions', precs ? `${precs} selected` : 'None'], [t === 'LOA' ? 'Recipient' : 'Competent person', cp ? cp.name : '—'], ...(t !== 'LOA' ? [['Working party', wp.length ? wp.map(id => cpById(id).name).join(', ') : 'None']] : [])];
+    $('review').innerHTML = `<dl class="review">${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>`;
+  }
+  function goStep(n){
+    step = n;
+    document.querySelectorAll('#docform [data-step]').forEach(el => el.classList.toggle('step-off', +el.dataset.step !== n));
+    document.querySelectorAll('#stepper li').forEach(li => { li.classList.toggle('on', +li.dataset.s === n); li.classList.toggle('done', +li.dataset.s < n); });
+    $('stBack').hidden = n === 1; $('stNext').hidden = n === 4; $('stSave').hidden = n !== 4; $('errors').hidden = true;
+    if(n === 4){ review(); refreshProg(); }
+    window.scrollTo({top:Math.max(0, $('stepper').getBoundingClientRect().top + scrollY - 90), behavior:'smooth'});
+  }
+  $('stNext').addEventListener('click', () => { const e = stepErrors(step), box = $('errors'); if(e.length){ box.innerHTML = `<b>Before continuing:</b><ul>${e.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`; box.hidden = false; return; } goStep(step + 1); });
+  $('stBack').addEventListener('click', () => goStep(step - 1));
+  document.querySelectorAll('#stepper li').forEach(li => li.addEventListener('click', () => { if(+li.dataset.s < step) goStep(+li.dataset.s); }));
+  goStep(1);
   $('f-req').addEventListener('change', applyRequest);
   ['f-start','f-end','f-area'].forEach(id => $(id).addEventListener('change', refreshProg));
   const qReq = new URLSearchParams(location.search).get('request');
@@ -1018,7 +1059,7 @@ const MY_COMPANY = ROLE === 'requester' ? ME.company : '', CONTRACTORS = [...new
 function roleBar(){
   if(!ME) return '';
   return `<div class="rolebar" role="region" aria-label="Signed in"><span class="rolebar-tag">Demo · example data</span>
-    <span class="rolebar-who">${esc(ME.name)} · ${esc(roleName())}</span>
+    <span class="rolebar-who"><span class="avatar xs">${avatar(ME.id)}</span><b>${esc(shortName(ME))}</b><em> · ${esc(roleName())}</em></span>
     <button type="button" id="signOut">Sign out</button><button type="button" id="resetDemo">Reset demo</button></div>`;
 }
 function wireRoleBar(){
@@ -1811,8 +1852,9 @@ function docSheet(r, set){
 const shortStampFull = s => s ? `${fmtDate(s)} ${String(s).slice(11)}` : '—';
 
 /* ---------- Actions on a safety document ---------- */
+const refTags = ks => { const refs = [...new Set([].concat(ks || []).map(ruleRef).filter(Boolean))]; return refs.length ? `<span class="rref">Rule ${esc(refs.join(', '))}</span>` : ''; };
 function rulesList(items){
-  return `<ul class="checks cancel-checks">${items.map(([k, t]) => `<li><label><input type="checkbox" class="achk"><span>${esc(t)} ${k ? refTag(k) : ''}</span></label></li>`).join('')}</ul>`;
+  return `<ul class="checks cancel-checks">${items.map(([k, t]) => `<li><label><input type="checkbox" class="achk"><span>${esc(t)} ${refTags(k)}</span></label></li>`).join('')}</ul>`;
 }
 function issuePanel(r, set){
   if(r.status !== 'Pending issue') return '';
@@ -1824,19 +1866,18 @@ function issuePanel(r, set){
   if(cp.status !== 'Active' || expired) blocks.push(`${esc(cp.name || cpId)} does not hold a current authorisation in the CP register.`);
   if(set === 'sft'){ const p = ptwsOnSameApparatus(r); if(p.length) blocks.push(`Live PTW on the same apparatus: ${p.map(d => link(d.id)).join(', ')}. Clear and cancel, or suspend, ${p.length === 1 ? 'it' : 'them'} first. ${refTag('sftPtw')}`); }
   const hv = !loa && String(r.sys || '').includes('HV');
-  const items = loa ? [['conversant', ruleText('conversant')]] : [['dead', ruleText('dead')], ['isolated', ruleText('isolated')],
-    ...r.poi.map(id => ['caution', `Caution notice fixed at ${id}, ${lockPoint(id)}`]),
-    ...(hv ? [['earthed', ruleText('earthed')]] : []), ['screened', ruleText('screened')], ['identified', ruleText('identified')], ['conversant', ruleText('conversant')]];
+  const items = loa ? [] : [[['dead','isolated','earthed','screened','identified'], `Made safe: dead; isolated and locked off from every point of supply, including voltage and auxiliary transformers and neutral earthing${hv ? '; earthed at every point of disconnection of the HV supply' : ''}; screens and danger notices fitted where needed; identified at the point of work.`],
+    ['caution', `Caution notice fixed at every point of isolation: ${r.poi.join(', ')}.`]];
   const named = !loa ? [...new Set([...(r.equip || []).map(eqName), ...[...r.poi, ...(r.cme || [])].map(id => (DATA.keys.find(k => k.id === id) || {}).board)].filter(Boolean))] : [];
   const missing = named.filter(n => !String(r.section || '').toLowerCase().includes(String(n).toLowerCase()));
   const cePrec = (r.precautions || []).map(precById).filter(p => p && p.ce);
-  const receipt = [['receipt', ruleText('receipt')], ['cpOnly', ruleText('cpOnly')]];
+  const receipt = [[['conversant','receipt','cpOnly'], 'Issuer and recipient fully understand the parts of the system involved. The recipient has read the document, explained back the safe working area, the work and the precautions, will brief the working party and will keep the document with them.']];
   return `<div class="panel action" id="issuePanel"><h3>Issue and receipt</h3>
     <p>Issue is recorded by ${esc(ME.name)} (${esc(roleName())}). ${refTag(loa ? 'loaAuth' : 'issueAuth')}</p>
     ${blocks.length ? `<div class="notice-warn"><b>Cannot be issued:</b><ul>${blocks.map(b => `<li>${b}</li>`).join('')}</ul></div>` : `
     ${loa ? (r.ceRecord ? `<label class="f"><span>Control Engineer recording this LOA * ${refTag('loaCe')}</span><select id="iCe">${opts(leadPeople().map(a => [`${a.name} · ${a.role}`, a.id]), 'Select')}</select></label>` : '')
       : `<label class="f"><span>Control Engineer's authority obtained from * ${refTag('ceAuth')}</span><select id="iCe">${opts(leadPeople().map(a => [`${a.name} · ${a.role}`, a.id]), 'Select')}</select></label>`}
-    <h4 class="subhead">Before issue</h4>${rulesList(items)}
+    ${items.length ? `<h4 class="subhead">Before issue</h4>${rulesList(items)}` : ''}
     ${missing.length ? `<div class="notice-warn"><b>Check the section description.</b> It does not mention: ${missing.map(esc).join(', ')}.<label class="inline-check"><input type="checkbox" class="achk"><span>I have checked the description and it is correct</span></label></div>` : ''}
     ${cePrec.length ? `<ul class="checks cancel-checks"><li><label><input type="checkbox" class="achk"><span>Control Engineer informed, as required by: ${cePrec.map(p => esc(p.text)).join(' ')}</span></label></li></ul>` : ''}
     <h4 class="subhead">Receipt by ${esc(cp.name || cpId)}</h4>${rulesList(receipt)}
@@ -1953,8 +1994,8 @@ function cancelPanel(r, set){
   if(!canIssue(set)) return r.status === 'Cleared' ? `<div class="panel"><h3>Cancellation</h3><p>Cleared. ${loa ? 'An SAP, or an AP authorised for LOAs,' : 'An SAP'} now cancels it. ${refTag(loa ? 'loaAuth' : 'issueAuth')}</p></div>` : '';
   const b = r.box && DATA.info.find(x => x.id === r.box);
   const checks = loa ? [['', 'Barriers and signs removed and the area returned to normal']]
-    : r.status === 'Pending issue' ? [['', 'The document was never issued to a CP'], ['', 'Every isolation key drawn for it is back on its numbered hook']]
-    : [['', `Every green CP lock removed from ${r.box} by its holder (${(r.plocks || []).join(', ') || 'none'})`], ['', `Red box lock key taken from Cabinet 4, ${r.box} unlocked and all isolation keys counted (${(r.keys || []).length})`], ['', `Every isolation key back on its numbered hook, and ${r.box} with its red lock and key back in bay ${b ? b.bay : ''}`]];
+    : r.status === 'Pending issue' ? [['', 'Never issued to a CP, and every key drawn for it is back on its numbered hook.']]
+    : [['', `Green CP locks (${(r.plocks || []).join(', ') || 'none'}) removed by their holders; ${r.box} unlocked with its key from Cabinet 4; all ${(r.keys || []).length} isolation keys counted back onto their hooks; ${r.box}, its red lock and key back in bay ${b ? b.bay : ''}.`]];
   const ce = !loa && r.status === 'Cleared' ? [['ceAuth', 'Control Engineer informed of the cancellation']] : loa && r.ceRecord ? [['loaCe', 'Control Engineer has recorded the cancellation']] : [];
   return `<div class="panel action" id="caPanel"><h3>${r.status === 'Pending issue' ? 'Withdraw this prepared document' : 'Cancellation'}</h3><p>Recorded by ${esc(ME.name)}. ${refTag(loa ? 'loaAuth' : 'issueAuth')}</p>
     <details><summary class="btn ghost small">${r.status === 'Pending issue' ? 'Withdraw' : 'Cancel document'}</summary>
@@ -1974,7 +2015,14 @@ function wireCancel(r, set){
     location.href = recUrl(r.id) + '&cancelled=1';
   });
 }
-function docActions(r, set){ return issuePanel(r, set) + clearPanel(r, set) + cancelPanel(r, set) + suspendPanel(r, set) + transferPanel(r, set); }
+function docActions(r, set){
+  const st = r.status;
+  let primary = st === 'Pending issue' ? issuePanel(r, set) : ['Live','Suspended'].includes(st) ? clearPanel(r, set) : st === 'Cleared' ? cancelPanel(r, set) : '';
+  primary = primary.replace(/<details><summary[^>]*>[\s\S]*?<\/summary>/, '<div>').replace(/<\/details><\/div>$/, '</div></div>');
+  if(!primary) primary = `<div class="panel"><h3>${st === 'Cancelled' ? 'Cancelled' : 'Next step'}</h3><p>${st === 'Cancelled' ? `Cancelled ${esc(shortStampFull(r.cancelledAt))} by ${esc(personName(r.cancelledBy))}.` : ['Live','Suspended'].includes(st) ? 'Clearance is signed by the recipient with the AP office.' : 'Nothing to do.'}</p></div>`;
+  const more = (st === 'Pending issue' ? cancelPanel(r, set) : '') + suspendPanel(r, set) + transferPanel(r, set);
+  return `<div class="next-step">${primary}</div>${more ? `<details class="more-actions"><summary>More actions</summary>${more}</details>` : ''}`;
+}
 function wireDocActions(r, set){ wireIssue(r, set); wireClear(r, set); wireCancel(r, set); wireSuspend(r); wireTransfer(r, set); }
 const printLink = id => `<a class="btn ghost small" href="${U('print.html')}?id=${encodeURIComponent(id)}" target="_blank" rel="noopener">Print A4</a>`;
 
@@ -2235,13 +2283,59 @@ function firstAidPage(){
   shell('firstaid', hero, main);
 }
 
+/* ---------- Controlink identity, greeting, photographs and who is on ---------- */
+const CTL_MARK = `<svg class="ctl-mark" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="ctlg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFB070"/><stop offset=".55" stop-color="#F58220"/><stop offset="1" stop-color="#D9621A"/></linearGradient></defs>
+  <path class="ctl-shackle" d="M19 30V20a13 13 0 0 1 26 0v10" fill="none" stroke="url(#ctlg)" stroke-width="5.5" stroke-linecap="round"/>
+  <rect class="ctl-body" x="11" y="28" width="42" height="30" rx="7" fill="url(#ctlg)"/>
+  <circle cx="32" cy="40" r="4.2" fill="#1E1E1E"/><path d="M30.2 42.5h3.6l1 8h-5.6z" fill="#1E1E1E"/>
+  <rect class="ctl-link" x="38" y="2" width="22" height="13" rx="6.5" transform="rotate(35 49 8.5)" fill="none" stroke="#F2F2F2" stroke-width="3.5"/></svg>`;
+const CTL_LOCKUP = `<span class="ctl-lockup">${CTL_MARK}<span class="ctl-word"><b>control</b><i>link</i></span></span><span class="ctl-by">by Powertec</span>`;
+const shortName = p => String((p || {}).name || '').replace(/\s*\(placeholder\)/i, '');
+const greeting = () => { const h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'; };
+const PHOTO_KEY = 'ctl-photos-v15';
+function photos(){ try { return JSON.parse(localStorage.getItem(PHOTO_KEY) || '{}'); } catch(_) { return {}; } }
+const photoOf = id => photos()[id] || '';
+const SILHOUETTE = '<svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" fill="#2A3542"/><circle cx="32" cy="25" r="11" fill="#7D8792"/><path d="M10 64c2-14 11-21 22-21s20 7 22 21z" fill="#7D8792"/></svg>';
+const avatar = id => { const p = photoOf(id); return p ? `<img src="${p}" alt="">` : SILHOUETTE; };
+function wirePhoto(el, id){
+  el = typeof el === 'string' ? document.getElementById(el) : el; if(!el) return;
+  el.addEventListener('click', () => {
+    const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
+    inp.addEventListener('change', () => {
+      const f = inp.files && inp.files[0]; if(!f) return;
+      const img = new Image(), url = URL.createObjectURL(f);
+      img.onload = () => {
+        const c = document.createElement('canvas'); c.width = c.height = 320; const x = c.getContext('2d');
+        const side = Math.min(img.width, img.height), sx = (img.width - side) / 2, sy = Math.max(0, (img.height - side) * 0.25);
+        x.drawImage(img, sx, sy, side, side, 0, 0, 320, 320); URL.revokeObjectURL(url);
+        const all = photos(); all[id] = c.toDataURL('image/jpeg', 0.85);
+        try { localStorage.setItem(PHOTO_KEY, JSON.stringify(all)); location.reload(); } catch(_) { alert('This browser could not save the photograph.'); }
+      };
+      img.src = url;
+    });
+    inp.click();
+  });
+}
+/* Who is on. Only the signed-in person's status is real here: each device keeps its own records,
+   so other people's statuses are example values until the shared server is in place. */
+const PRESENCE_DEMO = {AP02:true, AP04:true, RQ04:true};
+function presencePanel(){
+  const people = [...AP_LIST.filter(a => a.status === 'Active'), ...REQUESTERS];
+  const on = p => p.id === ME.id || Boolean(PRESENCE_DEMO[p.id]);
+  const row = p => `<li class="${on(p) ? 'on' : 'off'}"><span class="avatar sm">${avatar(p.id)}<i class="pdot"></i></span><span><b>${esc(shortName(p))}${p.id === ME.id ? ' (you)' : ''}</b><small>${esc(p.role ? (p.lead ? 'SAP · Lead / CE' : p.role) : p.company)} · ${on(p) ? 'Online' : 'Offline'}</small></span></li>`;
+  const online = people.filter(on), offline = people.filter(p => !on(p));
+  return `<section class="presence"><div class="presence-head"><h3>Who's on</h3><span><i class="pdot on"></i>${online.length} online <i class="pdot"></i>${offline.length} offline</span></div>
+    <ul>${online.map(row).join('')}</ul>${offline.length ? `<details class="offline"><summary>Show ${offline.length} offline</summary><ul>${offline.map(row).join('')}</ul></details>` : ''}
+    <p class="hint">Demonstration: only your own status is real. Live online and offline status needs the shared server.</p></section>`;
+}
+
 /* ---------- Sign-in ---------- */
 function signInPage(){
   document.title = 'Sign in · Controlink by Powertec';
   const grp = (label, list) => `<optgroup label="${label}">${list.map(u => `<option value="${esc(u.id)}">${esc(u.name)} · ${esc(u.id)}${u.company && u.id.startsWith('RQ') ? ` · ${esc(u.company)}` : ''}</option>`).join('')}</optgroup>`;
   document.body.innerHTML = `<main class="signin"><div class="signin-card">
     <img src="logo-stack.png" alt="Powertec" class="signin-logo">
-    <h1>Controlink <small>by Powertec</small></h1>
+    <div class="ctl-intro static">${CTL_LOCKUP}</div>
     <p>Sign in with your own number and PIN.</p>
     <form id="sform" novalidate>
       <label class="f"><span>Person</span><select id="s-user"><option value="">Choose your name</option>
