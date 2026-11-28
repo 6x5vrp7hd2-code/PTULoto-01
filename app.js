@@ -1,4 +1,4 @@
-/* Powertec Isolation & Safety Document Control, shared script, Version 12.
+/* Controlink by Powertec, shared script, Version 12.
    Every page loads this file. It draws the header, menu and footer, then builds the page
    named in <body data-page="...">. Records are initial example records for testing and must be
    replaced with verified site records before operational use.
@@ -29,7 +29,7 @@ const LOCKS = [["H-001", 1, "hvring", "HV", "UMS01", "VCB01 MCB1 incomer · circ
    AP pages and in the issuing AP menu comes from here. */
 const AP_LIST = [
   {id:'AP01',name:'AP01 (placeholder)',role:'SAP',lead:true,auth:'HV and LV',voltage:'HV to 22 kV · LV',company:'To be confirmed',phone:'',email:'',id06:'',authBy:'Site Authorising Engineer',authDate:'',expiry:'',status:'Active',notes:'Replace with the site AP list'},
-  {id:'AP02',name:'AP02 (placeholder)',role:'AP',auth:'HV and LV',voltage:'HV to 22 kV · LV',company:'To be confirmed',phone:'',email:'',id06:'',authBy:'AP01',authDate:'',expiry:'',status:'Active',notes:'Replace with the site AP list'},
+  {id:'AP02',name:'AP02 (placeholder)',role:'AP',loa:true,auth:'HV and LV',voltage:'HV to 22 kV · LV',company:'To be confirmed',phone:'',email:'',id06:'',authBy:'AP01',authDate:'',expiry:'',status:'Active',notes:'Replace with the site AP list'},
   {id:'AP03',name:'AP03 (placeholder)',role:'AP',auth:'LV',voltage:'LV',company:'To be confirmed',phone:'',email:'',id06:'',authBy:'AP01',authDate:'',expiry:'',status:'Active',notes:'Replace with the site AP list'},
   {id:'AP04',name:'AP04 (placeholder)',role:'AP',auth:'LV',voltage:'LV',company:'To be confirmed',phone:'',email:'',id06:'',authBy:'AP01',authDate:'',expiry:'',status:'Active',notes:'Replace with the site AP list'}
 ];
@@ -94,9 +94,11 @@ function syncRegisters(){
   DATA.keys.forEach(k => { k.status = OUT_OF_SERVICE[k.id] ? 'Out of service' : 'In cabinet'; k.doc = ''; k.box = ''; });
   DATA.info.forEach(b => { b.status = LB_OUT_OF_SERVICE[b.id] ? 'Out of service' : 'In cabinet'; b.doc = ''; b.keys = []; b.plocks = []; b.ap = ''; b.issued = ''; });
   ISO_SETS.forEach(set => DATA[set].forEach(d => {
-    if(d.status !== 'Live' && d.status !== 'Pending issue') return;
-    (d.keys || []).forEach(id => { const k = DATA.keys.find(x => x.id === id); if(!k || k.status === 'Out of service') return; k.doc = d.id; k.box = d.box || ''; k.status = d.status === 'Live' ? 'In lockout box' : 'With AP'; });
-    if(d.status === 'Live' && d.box){ const b = DATA.info.find(x => x.id === d.box); if(b){ b.status = 'In use'; b.doc = d.id; b.keys = [...(d.keys||[])]; b.plocks = [...(d.plocks||[])]; b.ap = d.ap; b.issued = d.issued; } }
+    const held = ['Live','Suspended','Cleared'].includes(d.status);
+    if(!held && d.status !== 'Pending issue') return;
+    (d.keys || []).forEach(id => { const k = DATA.keys.find(x => x.id === id); if(!k || k.status === 'Out of service') return; k.doc = d.id; k.box = d.box || ''; k.status = held ? 'In lockout box' : 'With AP'; });
+    if(d.status === 'Pending issue' && d.box){ const b = DATA.info.find(x => x.id === d.box); if(b && b.status === 'In cabinet'){ b.status = 'Reserved'; b.doc = d.id; } }
+    if(held && d.box){ const b = DATA.info.find(x => x.id === d.box); if(b){ b.status = 'In use'; b.doc = d.id; b.keys = [...(d.keys||[])]; b.plocks = [...(d.plocks||[])]; b.ap = d.ap; b.issued = d.issued; } }
   }));
 }
 /* Where is a green CP lock right now? One physical lock can only be on one box. */
@@ -117,6 +119,11 @@ function applyEvent(e){
     d.local = true; DATA[set].unshift(d);
     if(set === 'loa' && d.ptw){ const p = find(d.ptw); if(p) p.r.loa = d.id; }
     LOGS[d.id] = (LOGS[d.id] || []).concat(e.log || []);
+  }
+  if(e.op === 'update'){
+    const hit = find(e.id); if(!hit) return;
+    Object.assign(hit.r, e.set || {}); if(e.sig) hit.r.sigs = {...(hit.r.sigs || {}), ...e.sig};
+    LOGS[e.id] = (LOGS[e.id] || []).concat((e.lines || []).map(t => [hhmm(e.at), t]));
   }
   if(e.op === 'cancel'){
     const hit = find(e.id); if(!hit || hit.r.status === 'Cancelled') return;
@@ -197,8 +204,9 @@ const apName = id => { const a = apById(id); return a ? `${a.name} · ${a.role}`
 const apLink = id => { const a = apById(id); return a ? `<a class="plink" href="${recUrl(a.id)}">${esc(a.name)}</a> · ${esc(a.role)}` : esc(id || '—'); };
 const cpLink = id => { const c = cpById(id); return c ? `<a class="plink" href="${recUrl(c.id)}">${esc(c.name)}</a> ${pill(c.id)}` : esc(id || 'Not yet issued'); };
 function chipClass(s){
-  if(['In cabinet','Active','Accepted for planning','No conflict recorded','No documents recorded','Available for assessment','Override recorded'].includes(s)) return 's-good';
+  if(['In cabinet','Active','Accepted for planning','Approved','Completed','No conflict recorded','No documents recorded','Available for assessment','Override recorded'].includes(s)) return 's-good';
   if(['Expired','Out of service','Declined','Conflict','Overdue','Restricted'].includes(s)) return 's-crit';
+  if(['Cleared','Reserved','Recommended','Document prepared'].includes(s)) return 's-warn';
   if(['Suspended','With AP','Pending issue','New','Under review','Information required','Review link','Not checked','Due soon','Planned isolation','Planned energisation','Reserved for commissioning','Overlap','Postponed','In progress','Planned'].includes(s)) return 's-warn';
   if(['Live','In use','In lockout box','On a box','Document issued','Under active safety document','POR','IR','Commissioning','Testing'].includes(s)) return 's-hot';
   return 's-idle';
@@ -225,16 +233,15 @@ function shell(page, heroHtml, mainHtml){
   const item = (href,label,key) => `<a class="menu-sub-link" href="${U(href)}"${key===page?' aria-current="page"':''}>${label}</a>`;
   const group = (label, links) => `<details class="menu-group"${links.some(x=>x[2]===page)?' open':''}><summary>${label}<span class="menu-chevron" aria-hidden="true">⌄</span></summary><div class="menu-subitems">${links.map(x=>item(...x)).join('')}</div></details>`;
   const primary = (href,label,key) => `<a class="menu-primary" href="${U(href)}"${key===page?' aria-current="page"':''}>${label}</a>`;
-  const reqLinks = ROLE === 'mgmt' ? [['requests.html','Request register','requests']] : [['requests.html','Request register','requests'],['request-new.html','New request','requestnew']];
-  const nav = ROLE === 'contractor' ? `${primary('index.html','Home','home')}${primary('requests.html','My document requests','requests')}${primary('request-new.html','New request','requestnew')}` :
-    `${primary('registers.html','Control centre','registers')}
+  const reqLinks = [['requests.html','Document requests','requests'],['isolation-requests.html','Isolation requests','irlist'],['energisation-requests.html','Energisation requests','erlist'],['request-new.html','New document request','requestnew'],['op-request-new.html?kind=IR','New isolation request','opnewIR'],['op-request-new.html?kind=ER','New energisation request','opnewER']];
+  const nav = `${primary('registers.html','Control centre','registers')}
     ${group('Daily operational control', [['programme.html','Daily programme','programme'],['clearance.html','Clearance deadlines','clearance'],['equipment.html','Equipment availability','equipment']])}
-    ${group('Document requests', reqLinks)}
+    ${group('Requests', reqLinks)}
     ${primary('expired.html','Expired documents','expired')}
-    ${group('Safety documents', [['hvptw.html','HV permit to work','hvptw'],['lvptw.html','LV permit to work','lvptw'],['sft.html','Sanction for test','sft'],['loa.html','Limitation of access','loa']])}
+    ${group('Safety documents', [...(STAFF ? [['new.html','New safety document','new']] : []),['hvptw.html','HV permit to work','hvptw'],['lvptw.html','LV permit to work','lvptw'],['sft.html','Sanction for test','sft'],['loa.html','Limitation of access','loa'],['precautions.html','Additional precautions','precautions']])}
     ${group('People', [['ap.html','AP register','ap'],['cp.html','CP register','cp'],['staff.html','Staff credentials (back office)','staff']])}
     ${group('Trackers', [['info.html','Information tracker','info'],['keys.html','Key tracker','keys']])}
-    ${group('System resources', [['procedure.html','System procedure','procedure'],['lv-schematic.html','Drawings','schematic']])}
+    ${group('System resources', [['procedure.html','System procedure','procedure'],['lv-schematic.html','Drawings','schematic'],['rules.html','Site safety rules','rules'],['firstaid.html','First aid: electric shock','firstaid']])}
     ${group('System process &amp; application', GUIDE_NAV.map(([h,l,k]) => [h,l,k]))}
     <a class="menu-primary menu-cyber" href="${U('security.html')}"${page==='security'?' aria-current="page"':''}>Cybersecurity &amp; information assurance</a>`;
   document.body.innerHTML = `
@@ -245,19 +252,19 @@ function shell(page, heroHtml, mainHtml){
   <div class="menu" id="menu" hidden role="dialog" aria-label="Menu">
     <div class="top"><a class="site-mark" href="${U('index.html')}" aria-label="Powertec home page"><img src="mark.png" alt="Powertec"></a><button class="menu-btn" id="closeMenu" aria-label="Close menu">${I.close}</button></div>
     <nav aria-label="Main navigation">${nav}</nav>
-    <p class="note">Powertec Isolation and Safety Document Control</p>
+    <p class="note">Controlink by Powertec</p>
   </div>
   ${heroHtml}
   <main>${page === 'home' ? '' : '<div class="wrap universal-back"><button type="button" class="back-nav" id="pageBack" aria-label="Go back to the previous page">← Back</button></div>'}${mainHtml}</main>
   <footer class="site-foot"><div class="wrap">
     <a class="foot-brand" href="${U('index.html')}" aria-label="Powertec home page"><img src="logo-stack.png" alt="Powertec"></a>
-    <div class="foot-links">${ROLE === 'contractor' ? `<div class="foot-col"><h3>Requests</h3><a href="${U('requests.html')}">My document requests</a><a href="${U('request-new.html')}">New request</a></div>` : `
-      <div class="foot-col"><h3>Daily control</h3><a href="${U('programme.html')}">Daily programme</a><a href="${U('clearance.html')}">Clearance deadlines</a><a href="${U('equipment.html')}">Equipment availability</a><a href="${U('requests.html')}">Document requests</a></div>
+    <div class="foot-links">${`
+      <div class="foot-col"><h3>Daily control</h3><a href="${U('programme.html')}">Daily programme</a><a href="${U('clearance.html')}">Clearance deadlines</a><a href="${U('equipment.html')}">Equipment availability</a><a href="${U('requests.html')}">Document requests</a><a href="${U('isolation-requests.html')}">Isolation requests</a><a href="${U('energisation-requests.html')}">Energisation requests</a></div>
       <div class="foot-col"><h3>Registers</h3><a href="${U('keys.html')}">Key tracker</a><a href="${U('info.html')}">Lockout boxes</a><a href="${U('ap.html')}">AP register</a><a href="${U('cp.html')}">CP register</a><a href="${U('staff.html')}">Staff credentials</a></div>
-      <div class="foot-col"><h3>Safety documents</h3><a href="${U('hvptw.html')}">HV permit to work</a><a href="${U('lvptw.html')}">LV permit to work</a><a href="${U('sft.html')}">Sanction for test</a><a href="${U('loa.html')}">Limitation of access</a></div>
-      <div class="foot-col"><h3>Resources</h3><a href="${U('lv-schematic.html')}">Drawings</a><a href="${U('expired.html')}">Expired documents</a><a href="${U('procedure.html')}">Procedure</a><a href="${U('guide.html')}">System process &amp; application</a><a href="${U('guide-demo-video.html')}">Video 1 · Site set up</a><a href="${U('guide-app-video.html')}">Video 2 · App system &amp; process</a><a href="${U('security.html')}">Cybersecurity &amp; information assurance</a></div>`}
+      <div class="foot-col"><h3>Safety documents</h3><a href="${U('hvptw.html')}">HV permit to work</a><a href="${U('lvptw.html')}">LV permit to work</a><a href="${U('sft.html')}">Sanction for test</a><a href="${U('loa.html')}">Limitation of access</a><a href="${U('precautions.html')}">Additional precautions</a></div>
+      <div class="foot-col"><h3>Resources</h3><a href="${U('lv-schematic.html')}">Drawings</a><a href="${U('expired.html')}">Expired documents</a><a href="${U('procedure.html')}">Procedure</a><a href="${U('guide.html')}">System process &amp; application</a><a href="${U('guide-demo-video.html')}">Video 1 · Site set up</a><a href="${U('guide-app-video.html')}">Video 2 · App system &amp; process</a><a href="${U('rules.html')}">Site safety rules</a><a href="${U('firstaid.html')}">First aid</a><a href="${U('security.html')}">Cybersecurity &amp; information assurance</a></div>`}
     </div>
-    <p class="foot-legal">© 2012 Powertec Utilities Ltd. Registered in England &amp; Wales, company no. 08197024. Version 13. Records require site verification before operational use.</p>
+    <p class="foot-legal">© 2012 Powertec Utilities Ltd. Registered in England &amp; Wales, company no. 08197024. Controlink by Powertec, Version 14. Records require site verification before operational use.</p>
   </div></footer>${roleBar()}`;
   wireRoleBar();
   const back = document.getElementById('pageBack');
@@ -328,19 +335,19 @@ function home(){
     </div>
     <div class="home-system-title">
       <div class="kicker">System and process platform</div>
-      <h1 class="mega">Isolation &amp;<br>Safety Document Control</h1>
-      <p class="lead">Keys, locks, lockout boxes and safety documents for the AP office, kept in one record.</p>
+      <h1 class="mega">Controlink<span class="by"> by Powertec</span></h1>
+      <p class="lead">Isolation and safety document control: keys, locks, lockout boxes, safety documents and requests for the AP office, kept in one record.</p>
     </div>
-    ${STAFF ? `<div class="home-expiry-position">${expiryAlert()}${clearanceAlert()}</div>` : ''}
+    ${ME ? `<div class="home-expiry-position">${expiryAlert()}${clearanceAlert()}</div>` : ''}
   </div></section>`;
   const launch = (href, tag, title, desc, img) => `<a class="launch" href="${U(href)}"><span class="launch-img" style="background-image:url('${img}')" aria-hidden="true"></span><span class="launch-copy"><span class="launch-tag">${tag}</span><strong>${title}</strong><span class="launch-desc">${desc}</span></span><span class="launch-arrow" aria-hidden="true">→</span></a>`;
-  const main = `<section class="block dashboard-block" id="site-dashboard"><div class="wrap"><div class="launch-grid">${STAFF ? `${launch('registers.html','Operational overview','Control centre','Live status, today\'s programme and every register','dc-switchboard.jpg')}${launch('programme.html','Today','Daily programme','Published activities, deadlines and restrictions','dc-ups.jpg')}${launch('requests.html','AP office','Document requests','Requests awaiting review','dc-tray.jpg')}${launch('guide.html','Training','System process and application','How the system works, with two demonstration videos','dc-hall.jpg')}` : `${launch('requests.html','Your requests','My document requests','Follow the progress of your requests','dc-tray.jpg')}${launch('request-new.html','Start here','New request','Request a safety document from the AP office','dc-switchboard.jpg')}`}</div></div></section>`;
+  const main = `<section class="block dashboard-block" id="site-dashboard"><div class="wrap"><div class="launch-grid">${launch('registers.html','Operational overview','Control centre','Live status, today\'s programme and every register','dc-switchboard.jpg')}${launch('programme.html','Today','Daily programme','Published activities, deadlines and restrictions','dc-ups.jpg')}${launch('requests.html','Requests','Requests','Document, isolation and energisation requests','dc-tray.jpg')}${launch('guide.html','Training','System process and application','How the system works, with two demonstration videos','dc-hall.jpg')}</div></div></section>`;
   shell('home', hero, main);
   setInterval(() => { refreshExpiryAlert(); const el = document.querySelector('.clearance-alert'); if(el) el.outerHTML = clearanceAlert(); }, 15000);
   document.addEventListener('visibilitychange', () => { if(!document.hidden) refreshExpiryAlert(); });
 }
 function registersPage(){
-  const live = k => DATA[k].filter(d => d.status === 'Live').length;
+  const live = k => DATA[k].filter(d => HOLDING.includes(d.status)).length;
   const hero = pageHero(crumbs('<span>Control centre</span>'), 'Operational overview', 'Control centre', 'Live status, today\'s programme and every register in one place.');
   const t = (h,a,b) => `<a href="${U(h)}"><strong>${a}</strong><span>${b}</span><i>→</i></a>`;
   const tile = (h,n,l,hot) => `<a href="${U(h)}"${hot ? ' class="hot"' : ''}><b>${n}</b><span>${l}</span></a>`;
@@ -357,9 +364,9 @@ function registersPage(){
       ${tile('registers.html#documents',allDocs().filter(d => d.status === 'Live').length,'Active safety documents')}
       ${tile('clearance.html',nearing,'Documents near clearance deadline',rows.some(r => r.state === 'Overdue'))}
       ${tile('expired.html',expired,'Expired documents',expired > 0)}
-      ${tile('programme.html',today.filter(a => a.type === 'POR').length,'Power on Requests today')}
+      ${tile('programme.html',today.filter(a => a.type === 'POR').length,'Energisation requests today')}
       ${tile('programme.html',today.filter(a => a.type === 'IR').length,'Isolation Requests today')}
-      ${tile('requests.html',unresolved,'Unresolved request conflicts',unresolved > 0)}${tile('programme.html',programmeOverlaps(today).length,'Programme overlaps',programmeOverlaps(today).length > 0)}
+      ${tile('isolation-requests.html',STATE.opRequests.filter(o => o.kind === 'IR' && OP_OPEN.includes(o.status)).length,'Isolation requests open')}${tile('energisation-requests.html',STATE.opRequests.filter(o => o.kind === 'ER' && OP_OPEN.includes(o.status)).length,'Energisation requests open')}${tile('requests.html',unresolved,'Unresolved request conflicts',unresolved > 0)}${tile('programme.html',programmeOverlaps(today).length,'Programme overlaps',programmeOverlaps(today).length > 0)}
     </div>
     <div class="registers-intro"><div><div class="eyebrow">Next on the programme</div><h2>Today</h2></div></div>
     <div class="acts">${next.length ? next.map(a => actCard(a, todayKey(), false)).join('') : '<p class="empty-box">Nothing further on the published programme today.</p>'}</div>
@@ -387,7 +394,7 @@ function registersPage(){
       ${t('sft.html','Sanction for test','SFT register')}${t('loa.html','Limitation of access','LOA register')}
       ${t('ap.html','AP register','Issuing and cancelling APs')}${t('cp.html','CP register','CP1 to CP50 and green locks')}${t('staff.html','Staff credentials','Back office: authorisations and training')}
       ${t('expired.html','Expired documents','Live documents past expiry')}${t('lv-schematic.html','Drawings','HV network and LV drawings')}
-      ${ROLE === 'mgmt' ? '' : t('new.html','New safety document','From an accepted request')}${t('procedure.html','System procedure','The full procedure')}${t('guide.html','System process and application','Training guide and videos')}
+      ${STAFF ? t('new.html','New safety document','From an accepted request') : ''}${t('isolation-requests.html','Isolation requests','Register')}${t('energisation-requests.html','Energisation requests','Register')}${t('precautions.html','Additional precautions','The list offered on every document')}${t('rules.html','Site safety rules','Checks and clause numbers')}${t('procedure.html','System procedure','The full procedure')}${t('guide.html','System process and application','Training guide and videos')}
     </div></div></section>`;
   shell('registers', hero, main);
 }
@@ -572,44 +579,6 @@ function personCard(c, kind, withButton = true){
 }
 const cpPanel = (id, label) => { const c = cpById(id); return c ? `<div class="panel cppanel"><h3>${label}</h3>${personCard(c,'cp')}</div>` : ''; };
 
-/* ---------- Cancellation ----------
-   An AP from the AP register confirms each check. Recording the cancellation returns the keys to
-   their hooks, frees the lockout box and its red box lock, and frees every green CP lock. */
-function cancelPanel(r, set){
-  if(!CAN_REVIEW || (r.status !== 'Live' && r.status !== 'Pending issue')) return '';
-  const aps = DATA.ap.filter(a => a.status === 'Active' && (set !== 'hvptw' || /HV/.test(a.auth)));
-  const checks = set === 'loa'
-    ? ['The LOA holder has signed for cancellation','Barriers and signage removed and the area made normal']
-    : r.status === 'Pending issue'
-      ? ['The document was never issued to a CP','Every isolation key drawn for it is back on its numbered hook']
-      : [`Every green CP lock removed from ${r.box} by its holder (${(r.plocks||[]).join(', ') || 'none'})`, `Red box lock key taken from Cabinet 4, ${r.box} unlocked and all isolation keys counted (${(r.keys||[]).length})`, `Every isolation key back on its numbered hook, and ${r.box} and its red lock and key back in bay ${DATA.info.find(b => b.id === r.box).bay}`];
-  return `<div class="panel"><h3>Cancel this document</h3><p>Cancellation is recorded by an AP once the safety rules for cancellation are satisfied.</p>
-    <button type="button" class="btn ghost small" id="cancelStart" style="margin-top:14px">Cancel document</button>
-    <div id="cancelConfirm" hidden style="margin-top:14px">
-      <label class="f"><span>AP cancelling the document *</span><select id="cancellingAp">${opts(aps.map(a => [`${a.name} · ${a.role} · ${a.id}`, a.id]), 'Select the AP')}</select></label>
-      <ul class="checks cancel-checks">${checks.map((t,i) => `<li><label><input type="checkbox" class="cchk" id="cchk${i}"><span>${esc(t)}</span></label></li>`).join('')}</ul>
-      <p class="errors" id="cancelError" hidden></p>
-      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px"><button type="button" class="btn primary small" id="cancelYes">Record cancellation</button><button type="button" class="btn ghost small" id="cancelNo">Go back</button></div>
-    </div></div>`;
-}
-function wireCancel(r){
-  const start = document.getElementById('cancelStart'); if(!start) return;
-  const conf = document.getElementById('cancelConfirm'), err = document.getElementById('cancelError');
-  start.addEventListener('click', () => { conf.hidden = false; start.hidden = true; });
-  document.getElementById('cancelNo').addEventListener('click', () => { conf.hidden = true; start.hidden = false; err.hidden = true; });
-  document.getElementById('cancelYes').addEventListener('click', () => {
-    const apId = document.getElementById('cancellingAp').value, ap = apById(apId);
-    const boxes = [...document.querySelectorAll('.cchk')], ok = boxes.every(b => b.checked);
-    if(!ap || !ok){ err.textContent = !ap ? 'Select the AP cancelling the document.' : 'Tick every check before recording the cancellation.'; err.hidden = false; return; }
-    const at = stamp();
-    const lines = r.box && r.status === 'Live'
-      ? [`Green CP locks ${(r.plocks||[]).join(', ') || 'none'} removed from ${r.box}`, `Red box lock key taken from Cabinet 4 and ${r.box} unlocked by ${ap.name}; keys ${(r.keys||[]).join(', ')} counted and returned to their hooks`, `${r.id} cancelled by ${ap.name} (${ap.role}). ${r.box} returned to its bay`]
-      : [`${r.id} cancelled by ${ap.name} (${ap.role})`];
-    if(addEvent({op:'cancel', id:r.id, at, by:ap.id, lines})) location.href = recUrl(r.id) + '&cancelled=1';
-    else { err.textContent = 'This browser is blocking storage, so the cancellation could not be saved. Open the site in a normal window.'; err.hidden = false; }
-  });
-}
-
 /* ---------- Record pages ---------- */
 function record(){
   const qs = new URLSearchParams(location.search), id = qs.get('id'), hit = find(id);
@@ -631,18 +600,13 @@ function record(){
     side = `<div class="panel"><h3>Red box lock ${esc(r.id)}</h3><div class="boxtag"><b class="lockpill lb">${esc(r.id)}</b><span>Box, red box lock and its key all carry the same number.</span></div></div>
       <div class="panel"><h3>Box can be opened when</h3><p>${r.plocks.length ? `All ${r.plocks.length} green CP locks have been removed by their holders, then the AP unlocks red box lock ${esc(r.id)}.` : r.status === 'Out of service' ? esc(LB_OUT_OF_SERVICE[r.id]) : 'Box is empty and free to use.'}</p></div>${r.doc ? logPanel(r.doc) : ''}`;
   }
-  if(ISO_SETS.includes(set)){
-    title = r.work;
-    body = fields([[`${DOC_NAME[set]} no.`,mono(r.id)],...(r.request ? [['Document request',reqLink(r.request)]] : []),['System',sys(r.sys)],['Work',esc(r.work),1],...(set==='sft'?[['Test',esc(r.test),1]]:[]),['Location',esc(r.loc),1],['Issued by',apLink(r.ap)],['Competent person',r.cp ? cpLink(r.cp) : 'Not yet issued'],['Issued',mono(r.issued)],['Expires',mono(r.expiry)],
-      ['Points of isolation',linkList(r.keys),1],['Lockout box and red lock',r.box ? link(r.box) : ''],['Limitation of access',link(r.loa)],['Green CP locks',r.plocks && r.plocks.length ? linkList(r.plocks) : '',1],
-      ...(r.cancelledBy ? [['Cancelled by',apLink(r.cancelledBy)],['Cancelled at',mono(r.cancelledAt)]] : []),...(r.notes ? [['Notes',esc(r.notes),1]] : [])]);
-    side = cpPanel(r.cp,'Competent person') + cancelPanel(r, set) + logPanel(r.id);
-  }
-  if(set === 'loa'){
-    title = r.area;
-    body = fields([['LOA no.',mono(r.id)],...(r.request ? [['Document request',reqLink(r.request)]] : []),['Linked permit',link(r.ptw)],['Area',esc(r.area),1],['Reason',esc(r.reason),1],['Boundaries',esc(r.bounds),1],['Issued by',apLink(r.ap)],['Holder',cpLink(r.holder)],['Issued',mono(r.issued)],['Expires',mono(r.expiry)],
-      ...(r.cancelledBy ? [['Cancelled by',apLink(r.cancelledBy)],['Cancelled at',mono(r.cancelledAt)]] : []),...(r.notes ? [['Notes',esc(r.notes),1]] : [])]);
-    side = cpPanel(r.holder,'LOA holder') + cancelPanel(r, set) + logPanel(r.id);
+  if(DOC_SETS.includes(set)){
+    title = set === 'loa' ? r.area : r.work;
+    body = fields([[`${DOC_NAME[set]} no.`,mono(r.id)],['Status',chip(r.status)],...(r.request ? [['Document request',reqLink(r.request)]] : []),['Prepared by',r.preparedBy ? apLink(r.preparedBy) : '—'],['Issued by',r.ap ? apLink(r.ap) : 'Not yet issued'],[set === 'loa' ? 'Recipient' : 'Competent person',cpLink(recipientId(r))],
+      ...(set === 'loa' ? [['Linked permit',link(r.ptw)]] : [['System',sys(r.sys)],['Lockout box and red lock',r.box ? link(r.box) : ''],['Green CP locks',r.plocks && r.plocks.length ? linkList(r.plocks) : ''],['Limitation of access',link(r.loa)],...(r.xref ? [['Cross-referenced permit',link(r.xref)]] : [])]),
+      ['Issued',mono(r.issued)],['Planned finish',mono(r.expiry)],...(r.cancelledBy ? [['Cancelled by',apLink(r.cancelledBy)],['Cancelled at',mono(r.cancelledAt)]] : [])])
+      + `<div class="doc-tools">${printLink(r.id)}<a class="btn ghost small" href="${U('firstaid.html')}">First aid</a></div>${docSheet(r, set)}`;
+    side = docActions(r, set) + cpPanel(recipientId(r), set === 'loa' ? 'Recipient' : 'Competent person') + logPanel(r.id);
   }
   if(set === 'cp'){
     title = r.name;
@@ -660,17 +624,17 @@ function record(){
     body = fields([['AP no.',mono(r.id)],['Name',esc(r.name)],['Role',esc(r.role)],['Company',esc(r.company)],['Status',chip(r.status)],['Credentials',`<a class="plink txt" href="${U('staff.html')}?q=${encodeURIComponent(r.name)}">View in the staff credentials back office</a>`,1]]);
     side = `<div class="panel cppanel"><h3>Contact</h3>${personCard(r,'ap',false)}</div><div class="panel"><h3>Documents issued or cancelled</h3>${docs.length ? linkList(docs.map(d => d.id)) : '<p>None recorded</p>'}</div>`;
   }
-  document.title = `${r.id} · Powertec Isolation & Safety Document Control`;
+  document.title = `${r.id} · Controlink by Powertec`;
   const hero = `<section class="hero"><span class="orb" aria-hidden="true"></span><div class="wrap">
     <nav class="crumbs"><a href="${U('index.html')}">Home</a><span>/</span><a href="${U(p.file)}">${p.title}</a><span>/</span><span>${esc(r.id)}</span></nav>
     <div class="rec-head"><div><div class="rec-id">${esc(r.id)}${r.local ? ' · issued on this device' : ''}</div><h1 style="font-size:clamp(28px,4.4vw,46px)">${esc(title)}</h1></div>${r.status ? chip(r.status) : ''}</div>
-    ${qs.get('created') ? `<p class="saved">${esc(r.id)} issued and saved on this device. Its keys, red box lock and green CP locks are now shown against it.</p>` : ''}
+    ${qs.get('created') ? `<p class="saved">${esc(r.id)} prepared and saved on this device. ${set !== 'loa' ? 'Its keys are recorded as with the AP and its lockout box is reserved. ' : ''}It is issued from this page.</p>` : ''}${qs.get('issued') ? `<p class="saved">${esc(r.id)} issued and receipt signed.</p>` : ''}
     ${qs.get('cancelled') ? `<p class="saved">${esc(r.id)} cancelled. Its keys are back on their hooks, ${esc(r.box || 'no box')} is free and every green CP lock is released.</p>` : ''}
   </div></section>`;
   const main = `<section class="block"><div class="wrap"><div class="rec-grid"><div>${body}</div><aside class="side">${side}</aside></div>
     <a class="back" href="${U(p.file)}">← Back to ${p.title}</a></div></section>`;
   shell(set, hero, main);
-  wireCancel(r);
+  if(DOC_SETS.includes(set)) wireDocActions(r, set);
 }
 
 
@@ -760,8 +724,10 @@ function nextId(prefix){
 function expiryFrom(v){ const d = new Date(); if(v === 'eos'){ d.setHours(18,0,0,0); if(d < new Date()) d.setDate(d.getDate()+1); } else d.setHours(d.getHours() + Number(v)); return stamp(d); }
 const TYPES = [['HV permit to work (HV PTW)','HVPTW'],['LV permit to work (LV PTW)','LVPTW'],['Sanction for test (SFT)','SFT'],['Limitation of access (LOA)','LOA']];
 function newDoc(){
+  if(!STAFF){ restrictedPage(); return; }
   const qType = (new URLSearchParams(location.search).get('type') || '').toUpperCase();
-  const hero = pageHero(crumbs('<span>New safety document</span>'), 'Issue a safety document', 'New safety document', 'Start from an accepted document request. Only free locks, free lockout boxes and CPs whose green lock is free can be chosen.');
+  const hero = pageHero(crumbs('<span>New safety document</span>'), 'Prepare a safety document', 'New safety document', 'Prepared from an accepted document request. It is issued from its record page by an SAP, or, for an LOA, by an SAP or an AP authorised for LOAs.');
+  const precItems = () => activePrecautions().map(p => `<li><label><input type="checkbox" class="prec" value="${esc(p.id)}"><span>${esc(p.text)}${p.ref ? ` <span class="rref">Rule ${esc(p.ref)}</span>` : ''}${p.ce ? ' <span class="rref ce">Control Engineer informed</span>' : ''}</span></label></li>`).join('');
   const main = `<section class="block"><div class="wrap">
     <form class="docform" id="docform" novalidate>
       <div class="fgroup"><h3>Accepted request</h3><div class="fgrid">
@@ -770,47 +736,71 @@ function newDoc(){
       </div></div>
       <div class="fgroup"><h3>Document</h3><div class="fgrid">
         <label class="f"><span>Document type *</span><select id="f-type">${opts(TYPES,'Choose a document type')}</select></label>
-        <label class="f" data-for="HVPTW LVPTW SFT"><span>Work *</span><select id="f-work"></select></label>
+        <label class="f" data-for="HVPTW LVPTW SFT"><span>Work to be carried out *</span><select id="f-work"></select></label>
         <label class="f" data-for="SFT"><span>Test *</span><select id="f-test">${opts(OPTIONS.sftTest,'Choose the test')}</select></label>
         <label class="f" data-for="HVPTW LVPTW SFT"><span>Location *</span><select id="f-loc"></select></label>
-        <label class="f" data-for="LOA"><span>Area *</span><select id="f-area">${opts([...OPTIONS.lvLoc, ...OPTIONS.hvLoc],'Choose the area')}</select></label>
-        <label class="f" data-for="LOA"><span>Reason *</span><select id="f-reason">${opts(OPTIONS.loaReason,'Choose the reason')}</select></label>
-        <label class="f" data-for="LOA"><span>Boundaries *</span><select id="f-bounds">${opts(OPTIONS.loaBounds,'Choose the boundaries')}</select></label>
+        <label class="f" data-for="LOA"><span>Location *</span><select id="f-area">${opts([...OPTIONS.lvLoc, ...OPTIONS.hvLoc],'Choose the location')}</select></label>
+        <label class="f" data-for="LOA"><span>Type of access or work * ${refTag('loaAuth')}</span><select id="f-loatype">${opts(LOA_TYPES,'Choose')}</select></label>
+        <label class="f wide" data-for="LOA"><span>Access to *</span><input id="f-access" type="text" maxlength="200"></label>
+        <label class="f wide" data-for="LOA"><span>Work to be done *</span><textarea id="f-loawork" rows="2" maxlength="400"></textarea></label>
         <label class="f" data-for="LOA"><span>Linked permit</span><select id="f-ptw"></select></label>
+      </div></div>
+      <div class="fgroup"><h3>Task duration</h3><div class="fgrid">
+        <label class="f"><span>Start *</span><input id="f-start" type="datetime-local"></label>
+        <label class="f"><span>Planned finish *</span><input id="f-end" type="datetime-local"></label>
+      </div></div>
+      <div class="fgroup" data-for="HVPTW LVPTW SFT"><h3>Section of apparatus made safe</h3><div class="fgrid">
+        <label class="f wide"><span>The section of apparatus that has been made safe in accordance with site electrical safety rules is as follows * <small>Written by the SAP. Check it against the equipment listed below.</small></span><textarea id="f-section" rows="4" maxlength="800"></textarea></label>
+        <div class="f wide"><span>For checking: equipment on the request and plant of every selected point</span><ul class="secref" id="secRef"></ul></div>
       </div></div>
       <div class="fgroup" data-for="HVPTW LVPTW SFT"><h3>Points of isolation</h3><div class="fgrid">
         <label class="f wide" data-for="SFT"><span>System * <small>A sanction for test can be HV, LV or both.</small></span><select id="f-sys">${opts([['HV','HV'],['LV','LV'],['HV and LV','HV,LV']],'Choose HV, LV or both')}</select></label>
-        <div class="f" id="wrap-hv" hidden><span><i class="dot hv"></i>HV plant * <small>UMS substation or colo UPM. Opens the HV drawing.</small></span>
+        <div class="f" id="wrap-hv" hidden><span><i class="dot hv"></i>HV plant * <small>Opens the HV drawing.</small></span>
           <div class="addrow"><select id="f-plant-hv"></select><button type="button" class="btn ghost small" data-open="hv">Drawing</button></div></div>
         <div class="f" id="wrap-lv" hidden><span><i class="dot lv"></i>LV plant * <small>Opens the LV drawing.</small></span>
           <div class="addrow"><select id="f-plant-lv"></select><button type="button" class="btn ghost small" data-open="lv">Drawing</button></div></div>
-        <div class="f wide"><span>Lock numbers selected <small>Tap lock numbers on the drawing. They are added here as the points of isolation.</small></span>
-          <ul class="picked" id="pickedLocks"></ul><p class="none-yet" id="noLocks">No points of isolation selected yet.</p></div>
-        <label class="f"><span>Lockout box * <small>Each box is locked with its own red lock of the same number.</small></span><select id="f-box"></select></label>
+        <label class="f"><span>Lockout box * <small>Every key goes into this box, locked with its own red lock of the same number.</small></span><select id="f-box"></select></label>
+        <div class="f wide"><span>Points of isolation selected <small>Tap switch and circuit breaker lock numbers on the drawing.</small></span><div id="poiTable"></div></div>
       </div></div>
-      <div class="fgroup"><h3><span data-num>3</span> · People</h3><div class="fgrid">
-        <label class="f"><span>Issuing AP *</span><select id="f-ap"></select></label>
+      <div class="fgroup" id="cmeGroup" hidden><h3>Circuit main earths</h3><div class="fgrid">
+        <div class="f wide"><span>Circuit main earths selected <small>Choose the plant above, then tap earth switch lock numbers on the drawing.</small></span>
+          <div class="addrow"><button type="button" class="btn ghost small" id="openCme">Choose circuit main earths on the drawing</button></div><div id="cmeTable"></div></div>
+      </div></div>
+      <div class="fgroup" data-for="LOA"><h3>Safety precautions applicable</h3><div class="fgrid">
+        <label class="f wide"><span>a) Plant and apparatus *</span><textarea id="f-pplant" rows="2" maxlength="400"></textarea></label>
+        <label class="f wide"><span>b) Environment</span><textarea id="f-penv" rows="2" maxlength="400"></textarea></label>
+        <label class="f wide"><span>c) Access / general *</span><textarea id="f-paccess" rows="2" maxlength="400">${esc(OPTIONS.loaBounds[0])}</textarea></label>
+        <label class="inline-check wide"><input type="checkbox" id="f-cerec"><span>The Control Engineer must record this LOA ${refTag('loaCe')}</span></label>
+      </div></div>
+      <div class="fgroup"><h3>Additional precautions</h3><div class="fgrid">
+        <div class="f wide"><span>Choose every precaution that applies</span><ul class="checks cancel-checks prec-list" id="precList">${precItems()}</ul></div>
+        ${IS_SAP ? `<div class="f wide"><span>Precaution not listed <small>Added to the list for future documents.</small></span><div class="addrow"><input id="f-newprec" type="text" maxlength="300"><button type="button" class="btn ghost small" id="addPrec">Add</button></div></div>` : '<p class="hint wide">Only an SAP can add a precaution to the list.</p>'}
+        <label class="f wide"><span>Further detail <small>Optional, printed under the list</small></span><textarea id="f-precnote" rows="2" maxlength="400"></textarea></label>
+      </div></div>
+      <div class="fgroup"><h3>People</h3><div class="fgrid">
+        <div class="f"><span>Prepared by</span><p class="static">${esc(ME.name)} · ${esc(roleName())}</p></div>
         <label class="f"><span><b data-cp-label>Competent person *</b></span><select id="f-cp"></select></label>
         <div class="f wide" data-for="HVPTW LVPTW SFT"><span>Working party <small>Each CP fits their own green lock to the box.</small></span>
           <div class="addrow"><select id="f-wp"></select><button type="button" class="btn ghost small" id="addWp">Add person</button></div><ul class="picked" id="pickedWp"></ul></div>
+        <label class="f wide" data-for="HVPTW LVPTW"><span>Cross-reference <small>Another permit for a different working party on the same apparatus. ${refTag('parties')}</small></span><select id="f-xref"></select></label>
         <div class="cpcard wide" id="cpPreview" hidden></div>
-      </div></div>
-      <div class="fgroup"><h3><span data-num2>4</span> · Time</h3><div class="fgrid">
-        <label class="f"><span>Valid for *</span><select id="f-dur">${opts(OPTIONS.duration,'Choose how long')}</select></label>
-        <label class="f wide"><span>Notes <small>Optional</small></span><textarea id="f-notes" rows="3" maxlength="500"></textarea></label>
       </div></div>
       <div id="progCheck"></div>
       <div class="errors" id="errors" role="alert" hidden></div>
-      <div class="formfoot"><button type="submit" class="btn primary">Issue document ${I.arrow}</button><a class="btn ghost" href="${U('index.html')}">Cancel</a></div>
-      <p class="hint">Documents issued here are saved on this phone or computer only.</p>
+      <div class="formfoot"><button type="submit" class="btn primary">Save prepared document ${I.arrow}</button><a class="btn ghost" href="${U('index.html')}">Cancel</a></div>
+      <p class="hint">Saved on this phone or computer only. The keys are recorded as with the AP until the document is issued.</p>
     </form></div></section>`;
   shell('new', hero, main);
   const $ = id => document.getElementById(id);
-  const locks = [], wp = [];
-  const picker = document.createElement('div'); picker.className = 'picker'; picker.id = 'picker'; picker.hidden = true; picker.setAttribute('aria-label','Choose lock numbers on the drawing'); picker.setAttribute('role','dialog'); picker.setAttribute('aria-modal','true'); document.body.appendChild(picker);
+  const poi = [], cme = [], wp = [];
+  let pickMode = 'poi';
+  const picker = document.createElement('div'); picker.className = 'picker'; picker.id = 'picker'; picker.hidden = true; picker.setAttribute('role','dialog'); picker.setAttribute('aria-modal','true'); document.body.appendChild(picker);
   const type = () => $('f-type').value;
   const sysList = () => type() === 'HVPTW' ? ['HV'] : type() === 'LVPTW' ? ['LV'] : ($('f-sys').value || '').split(',').filter(Boolean);
+  const cmeOn = () => (type() === 'HVPTW' || type() === 'SFT') && sysList().includes('HV');
   const cpFree = id => cpLockBoxes(id).length === 0;
+  const nowIn = toInput(stamp());
+  $('f-start').value = nowIn;
   function plantOptions(s){
     const list = PLANTS.filter(p => p.sys === s);
     const groups = s === 'HV'
@@ -819,35 +809,38 @@ function newDoc(){
     return `<option value="">Choose ${s} plant</option>` + groups.map(([g, ps]) => `<optgroup label="${esc(g)}">${ps.map(p => { const free = p.ids.filter(id => find(id).r.status === 'In cabinet').length; return `<option value="${esc(p.key)}">${esc(p.name)} · ${free} of ${p.ids.length} free</option>`; }).join('')}</optgroup>`).join('');
   }
   function fillPeople(){
-    const t = type();
-    $('f-ap').innerHTML = opts(DATA.ap.filter(a => a.status === 'Active').map(a => [`${a.name} · ${a.role} · ${a.auth}`, a.id, t === 'HVPTW' && !/HV/.test(a.auth)]), 'Choose the issuing AP');
-    const cur = $('f-cp').value;
+    const t = type(), cur = $('f-cp').value;
     $('f-cp').innerHTML = opts(DATA.cp.map(c => [`${c.name} · green lock ${c.id}${cpFree(c.id) ? '' : ` · lock on ${cpLockBoxes(c.id)[0].id}`}`, c.id, c.status !== 'Active' || (t !== 'LOA' && !cpFree(c.id))]), 'Choose the CP');
     if(cur) $('f-cp').value = cur;
+    $('f-xref').innerHTML = opts([...DATA.hvptw, ...DATA.lvptw].filter(p => p.status === 'Live').map(p => [`${p.id} · ${p.work}`, p.id]), 'None');
   }
   function show(){
     const t = type();
     document.querySelectorAll('[data-for]').forEach(el => { el.hidden = !t || !el.dataset.for.split(' ').includes(t); });
     $('f-work').innerHTML = opts(t === 'HVPTW' ? OPTIONS.hvWork : t === 'LVPTW' ? OPTIONS.lvWork : OPTIONS.sftWork, 'Choose the work');
     $('f-loc').innerHTML = opts(t === 'HVPTW' ? OPTIONS.hvLoc : t === 'LVPTW' ? OPTIONS.lvLoc : [...OPTIONS.hvLoc, ...OPTIONS.lvLoc], 'Choose the location');
-    document.querySelector('[data-cp-label]').textContent = t === 'LOA' ? 'LOA holder (CP) *' : 'Competent person *';
-    document.querySelector('[data-num]').textContent = t === 'LOA' ? '2' : '3'; document.querySelector('[data-num2]').textContent = t === 'LOA' ? '3' : '4';
+    document.querySelector('[data-cp-label]').textContent = t === 'LOA' ? 'Recipient (CP) *' : 'Competent person *';
     showSys(); fillPeople();
   }
   function showSys(){
     const sl = sysList(); $('wrap-hv').hidden = !sl.includes('HV'); $('wrap-lv').hidden = !sl.includes('LV');
-    for(let i = locks.length - 1; i >= 0; i--) if(!sl.includes(find(locks[i]).r.sys)) locks.splice(i,1);
+    [poi, cme].forEach(arr => { for(let i = arr.length - 1; i >= 0; i--) if(!sl.includes(find(arr[i]).r.sys)) arr.splice(i,1); });
+    if(!cmeOn()) cme.length = 0;
+    $('cmeGroup').hidden = !cmeOn();
     fillLocks();
   }
+  const lockRows = (arr, kind) => arr.length ? `<table class="locktable"><thead><tr><th>Point</th><th>Safety lock</th><th>Lockout box</th><th></th></tr></thead><tbody>${arr.map(id => { const k = find(id).r; return `<tr><td>${esc(k.board)} · ${esc(k.point)}<small>${esc(DRAWINGS[k.dw].title)}</small></td><td>${pill(id)}</td><td>${$('f-box').value ? pill($('f-box').value) : '<span class="hint">Choose the box</span>'}</td><td><button type="button" class="rm" data-rm="${kind}:${id}" aria-label="Remove ${id}">×</button></td></tr>`; }).join('')}</tbody></table>` : `<p class="none-yet">None selected yet.</p>`;
   function fillLocks(){
-    $('pickedLocks').innerHTML = locks.map(id => { const k = find(id).r; return `<li>${pill(id)}<span class="pl">${esc(k.board)} · ${esc(k.point)} <em>${esc(DRAWINGS[k.dw].title)}</em></span><button type="button" data-rm-lock="${id}" aria-label="Remove ${id}">×</button></li>`; }).join('');
-    $('noLocks').hidden = locks.length > 0;
+    $('poiTable').innerHTML = lockRows(poi, 'poi'); $('cmeTable').innerHTML = lockRows(cme, 'cme');
+    const r = reqById($('f-req').value);
+    const names = [...new Set([...(r ? r.equip.map(eqName) : []), ...[...poi, ...cme].map(id => find(id).r.board)])];
+    $('secRef').innerHTML = names.length ? names.map(n => `<li>${esc(n)}</li>`).join('') : '<li class="hint">Nothing selected yet</li>';
     refreshProg();
   }
   function issueCheck(){
     const r = reqById($('f-req').value); if(!r) return null;
-    const from = Date.now(), to = $('f-dur').value ? expiryMillis(expiryFrom($('f-dur').value)) : from + 8 * 3600e3;
-    const c = conflictCheck(makeTouch([...r.equip, ...areaEquip($('f-area').value)], locks), from, to), ok = overriddenSigs(r), today = todayKey();
+    const from = expiryMillis(fromInput($('f-start').value)) || Date.now(), to = expiryMillis(fromInput($('f-end').value)) || from + 8 * 3600e3;
+    const c = conflictCheck(makeTouch([...r.equip, ...areaEquip($('f-area').value)], [...poi, ...cme]), from, to), ok = overriddenSigs(r), today = todayKey();
     return {r, c, hard:c.items.filter(i => isHard(i.rel) && !ok.has(i.sig)), soft:c.items.filter(i => !isHard(i.rel)), noProg:!isPublished(today) && !ok.has(`unpublished:${today}`), today};
   }
   function refreshProg(){
@@ -855,12 +848,12 @@ function newDoc(){
     if(!k){ box.innerHTML = ''; return; }
     const ack = box.querySelector('#progAck'), acked = ack && ack.checked;
     const sigs = [...k.hard.map(i => i.sig), ...(k.noProg ? [`unpublished:${k.today}`] : [])], blocked = sigs.length > 0;
-    box.innerHTML = `<div class="fgroup"><h3>Programme check at issue</h3>
-      ${k.noProg ? `<p class="notice-warn"><b>Today's programme has not been published.</b> This document cannot be issued until it is published or the Lead SAP or Control Engineer records a resolution.</p>` : ''}
-      ${k.c.items.length ? `<ul class="conflicts">${k.c.items.map(i => `<li class="${k.hard.includes(i) ? 'hard' : isHard(i.rel) ? 'done' : 'soft'}"><b>${esc(i.a.title)}</b><span>${esc(REL_TEXT[i.rel.level])}: ${esc(relDetail(i.rel))}</span><span>Restricted ${esc(shortStamp(i.a.clearBy || i.a.at))} to ${esc(shortStamp(i.a.until))}${k.hard.includes(i) || !isHard(i.rel) ? '' : ' · resolution recorded'}</span></li>`).join('')}</ul>` : !k.noProg ? '<p class="hint">No conflict recorded for this equipment and time on the published programme.</p>' : ''}
+    box.innerHTML = `<div class="fgroup"><h3>Programme check</h3>
+      ${k.noProg ? `<p class="notice-warn"><b>Today's programme has not been published.</b> This document cannot be saved until it is published or the Lead SAP or Control Engineer records a resolution.</p>` : ''}
+      ${k.c.items.length ? `<ul class="conflicts">${k.c.items.map(i => `<li class="${k.hard.includes(i) ? 'hard' : isHard(i.rel) ? 'done' : 'soft'}"><b>${esc(i.a.title)}</b><span>${esc(REL_TEXT[i.rel.level])}: ${esc(relDetail(i.rel))}</span><span>Restricted ${esc(shortStamp(i.a.clearBy || i.a.at))} to ${esc(shortStamp(i.a.until))}</span></li>`).join('')}</ul>` : (k.noProg ? '' : '<p>No conflict recorded on the published programme.</p>')}
       ${k.soft.length ? `<ul class="checks cancel-checks"><li><label><input type="checkbox" id="progAck"${acked ? ' checked' : ''}><span>I have reviewed the linked ${k.soft.length === 1 ? 'item' : 'items'} on the same network</span></label></li></ul>` : ''}
-      ${blocked && !IS_LEAD ? `<p class="hint" style="margin-top:10px">Ask the Lead SAP or Control Engineer to resolve this before issue.</p>` : ''}
-      ${blocked && IS_LEAD ? overrideHtml(sigs, 'This document cannot be issued until the conflict is resolved.') : ''}</div>`;
+      ${blocked && !IS_LEAD ? `<p class="hint" style="margin-top:10px">Ask the Lead SAP or Control Engineer to resolve this.</p>` : ''}
+      ${blocked && IS_LEAD ? overrideHtml(sigs, 'This document cannot be saved until the conflict is resolved.') : ''}</div>`;
     wireOverride(k.r, sigs, refreshProg);
   }
   function applyRequest(){
@@ -870,7 +863,9 @@ function newDoc(){
       sum.innerHTML = `<div class="req-card"><b>${reqLink(r.id)} · ${esc(r.company)}</b><span>${esc(r.work)}</span><span>${esc(r.equip.map(eqName).join(', '))}</span><span>Required ${esc(shortStamp(r.start))} to ${esc(shortStamp(r.end))} · RAMS ${esc(r.rams || 'not provided')}</span></div>`;
       $('f-type').value = r.doc; show();
       const setSel = (id, v) => { const el = $(id); if(!v) return; if(![...el.options].some(o => o.value === v)) el.add(new Option(v, v), 1); el.value = v; };
-      if(r.doc === 'LOA'){ setSel('f-area', r.location); }
+      if(r.start) $('f-start').value = toInput(expiryMillis(r.start) > Date.now() ? r.start : stamp());
+      if(r.end) $('f-end').value = toInput(r.end);
+      if(r.doc === 'LOA'){ setSel('f-area', r.location); $('f-loawork').value = r.work; $('f-access').value = r.location; }
       else {
         setSel('f-work', r.work); setSel('f-loc', r.location);
         if(r.doc === 'SFT'){ const kinds = [...new Set(r.equip.map(id => EQUIP.get(id).sys))]; $('f-sys').value = kinds.length > 1 ? 'HV,LV' : kinds[0]; showSys(); }
@@ -879,7 +874,7 @@ function newDoc(){
       const cpOpt = [...$('f-cp').options].find(o => o.value === r.cp && !o.disabled);
       if(cpOpt){ $('f-cp').value = r.cp; $('f-cp').dispatchEvent(new Event('change')); }
     }
-    refreshProg();
+    fillLocks();
   }
   function fillWp(){
     const cp = $('f-cp').value;
@@ -888,24 +883,27 @@ function newDoc(){
   }
   let toastTimer;
   function toast(html){ const t = picker.querySelector('.ptoast'); t.innerHTML = html; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 6000); }
-  function openPicker(key){
+  function openPicker(key, mode){
     const p = PLANTS.find(x => x.key === key); if(!p) return;
-    const D = DRAWINGS[p.dw];
-    picker.innerHTML = `<div class="phead"><div class="ptitle"><span class="kicker orange">${p.sys} · ${esc(D.title)}</span><b>${esc(p.name)}</b><small>Tap a lock number to add it; tap again to remove. Grey, struck-through numbers are in use.</small></div><button type="button" class="btn primary small" id="pickDone">Done · <span id="pickCount"></span></button></div>
-      <div class="pbody" id="pickBody">${drawingHTML(p.dw, {picked:new Set(locks), focus:p.key, sys:sysList()})}</div>
-      <div class="plegend"><span><i class="lk ${p.sys.toLowerCase()} mini">1</i>Free</span><span><i class="lk ${p.sys.toLowerCase()} mini picked">1</i>Selected</span><span><i class="lk ${p.sys.toLowerCase()} mini used">1</i>In use</span><span><i class="lk ${p.sys.toLowerCase()} mini focus">1</i>${esc(p.name)}</span></div><div class="ptoast" hidden></div>`;
+    pickMode = mode; const D = DRAWINGS[p.dw], arr = mode === 'cme' ? cme : poi;
+    picker.innerHTML = `<div class="phead"><div class="ptitle"><span class="kicker orange">${mode === 'cme' ? 'Circuit main earths' : 'Points of isolation'} · ${esc(D.title)}</span><b>${esc(p.name)}</b><small>${mode === 'cme' ? 'Tap earth switch lock numbers to add them as circuit main earths.' : 'Tap switch and circuit breaker lock numbers to add them as points of isolation.'} Grey, struck-through numbers are in use.</small></div><button type="button" class="btn primary small" id="pickDone">Done · <span id="pickCount"></span></button></div>
+      <div class="pbody" id="pickBody">${drawingHTML(p.dw, {picked:new Set([...poi, ...cme]), focus:p.key, sys:sysList()})}</div>
+      <div class="plegend"><span><i class="lk ${p.sys.toLowerCase()} mini">1</i>Free</span><span><i class="lk ${p.sys.toLowerCase()} mini picked">1</i>Selected</span><span><i class="lk ${p.sys.toLowerCase()} mini used">1</i>In use</span></div><div class="ptoast" hidden></div>`;
     picker.hidden = false; document.body.style.overflow = 'hidden';
-    const count = () => { picker.querySelector('#pickCount').textContent = `${locks.length} selected`; }; count();
+    const count = () => { picker.querySelector('#pickCount').textContent = `${arr.length} selected`; }; count();
     const body = picker.querySelector('#pickBody');
     requestAnimationFrame(() => scrollToLocks(body, body.querySelector('.dwgbox'), p.ids));
     body.addEventListener('click', e => {
       const b = e.target.closest('.lk'); if(!b) return;
-      const k = find(b.dataset.lock).r;
+      const k = find(b.dataset.lock).r, earth = isEarth(k.id);
       if(k.status === 'Out of service'){ toast(`<b>${k.id}</b> is out of service: ${esc(k.cond)}.`); return; }
       if(k.doc){ toast(`<b>${k.id}</b> is in use on <a href="${recUrl(k.doc)}">${esc(k.doc)}</a> (${esc(find(k.doc).r.status)}).`); return; }
       if(!sysList().includes(k.sys)){ toast(`<b>${k.id}</b> is an ${k.sys} lock and cannot go on this document.`); return; }
-      const i = locks.indexOf(k.id);
-      if(i > -1){ locks.splice(i,1); b.classList.remove('picked'); } else { locks.push(k.id); b.classList.add('picked'); toast(`<b>${k.id}</b> added · ${esc(k.board)} · ${esc(k.point)}`); }
+      if(mode === 'poi' && earth && !poi.includes(k.id)){ toast(`<b>${k.id}</b> is an earth switch. ${cmeOn() ? 'Add it under circuit main earths.' : 'Earth switches are not points of isolation.'}`); return; }
+      if(mode === 'cme' && !earth){ toast(`<b>${k.id}</b> is not an earth switch. Add it under points of isolation.`); return; }
+      const other = mode === 'cme' ? poi : cme; if(other.includes(k.id)) return;
+      const i = arr.indexOf(k.id);
+      if(i > -1){ arr.splice(i,1); b.classList.remove('picked'); } else { arr.push(k.id); b.classList.add('picked'); toast(`<b>${k.id}</b> added · ${esc(k.board)} · ${esc(k.point)}`); }
       count(); fillLocks();
     });
     picker.querySelector('#pickDone').addEventListener('click', closePicker);
@@ -915,61 +913,75 @@ function newDoc(){
   $('f-plant-hv').innerHTML = plantOptions('HV'); $('f-plant-lv').innerHTML = plantOptions('LV');
   $('f-box').innerHTML = opts(DATA.info.filter(b => b.status === 'In cabinet').map(b => [`${b.id} · red box lock ${b.id} · bay ${b.bay}`, b.id]), 'Choose a free lockout box');
   $('f-ptw').innerHTML = opts([...DATA.hvptw, ...DATA.lvptw].filter(p => p.status === 'Live').map(p => [`${p.id} · ${p.work}`, p.id]), 'None');
+  $('f-box').addEventListener('change', fillLocks);
   $('f-type').addEventListener('change', show); $('f-sys').addEventListener('change', showSys);
   ['hv','lv'].forEach(t => {
-    $(`f-plant-${t}`).addEventListener('change', e => { if(e.target.value) openPicker(e.target.value); });
-    document.querySelector(`[data-open="${t}"]`).addEventListener('click', () => { const v = $(`f-plant-${t}`).value; if(v) openPicker(v); else $(`f-plant-${t}`).focus(); });
+    $(`f-plant-${t}`).addEventListener('change', e => { if(e.target.value) openPicker(e.target.value, 'poi'); });
+    document.querySelector(`[data-open="${t}"]`).addEventListener('click', () => { const v = $(`f-plant-${t}`).value; if(v) openPicker(v, 'poi'); else $(`f-plant-${t}`).focus(); });
   });
-  $('pickedLocks').addEventListener('click', e => { const b = e.target.closest('[data-rm-lock]'); if(b){ locks.splice(locks.indexOf(b.dataset.rmLock),1); fillLocks(); } });
+  $('openCme').addEventListener('click', () => { const v = $('f-plant-hv').value; if(v) openPicker(v, 'cme'); else { $('f-plant-hv').focus(); $('f-plant-hv').scrollIntoView({block:'center'}); } });
+  document.addEventListener('click', e => { const b = e.target.closest('[data-rm]'); if(!b) return; const [kind, id] = b.dataset.rm.split(':'), arr = kind === 'cme' ? cme : poi; arr.splice(arr.indexOf(id),1); fillLocks(); });
   $('f-cp').addEventListener('change', () => { const i = wp.indexOf($('f-cp').value); if(i > -1) wp.splice(i,1); fillWp(); const c = cpById($('f-cp').value); $('cpPreview').hidden = !c; if(c) $('cpPreview').innerHTML = personCard(c,'cp',false); });
   $('addWp').addEventListener('click', () => { const v = $('f-wp').value; if(v){ wp.push(v); fillWp(); } });
   $('pickedWp').addEventListener('click', e => { const b = e.target.closest('[data-rm-wp]'); if(b){ wp.splice(wp.indexOf(b.dataset.rmWp),1); fillWp(); } });
+  const addPrecBtn = $('addPrec');
+  if(addPrecBtn) addPrecBtn.addEventListener('click', () => {
+    const t = $('f-newprec').value.trim(); if(!t) return;
+    const ticked = [...document.querySelectorAll('.prec:checked')].map(c => c.value), p = addPrecaution(t, '', false);
+    $('precList').innerHTML = precItems(); [...ticked, p.id].forEach(id => { const c = document.querySelector(`.prec[value="${id}"]`); if(c) c.checked = true; });
+    $('f-newprec').value = '';
+  });
   if(TYPES.some(t => t[1] === qType)) $('f-type').value = qType;
   show(); fillWp();
   $('f-req').addEventListener('change', applyRequest);
-  $('f-dur').addEventListener('change', refreshProg); $('f-area').addEventListener('change', refreshProg);
+  ['f-start','f-end','f-area'].forEach(id => $(id).addEventListener('change', refreshProg));
   const qReq = new URLSearchParams(location.search).get('request');
   if(qReq && [...$('f-req').options].some(o => o.value === qReq)){ $('f-req').value = qReq; applyRequest(); }
   $('docform').addEventListener('submit', e => {
     e.preventDefault();
-    const t = type(), err = [], need = (id, msg) => { if(!$(id).value) err.push(msg); };
-    need('f-req','Choose an accepted document request.');
-    need('f-type','Choose a document type.');
+    const t = type(), err = [], need = (id, msg) => { if(!String($(id).value).trim()) err.push(msg); };
+    need('f-req','Choose an accepted document request.'); need('f-type','Choose a document type.');
     const pc = issueCheck();
     if(pc){
       if(pc.noProg) err.push('Today\'s programme has not been published.');
       if(pc.hard.length) err.push(`${pc.hard.length} programme ${pc.hard.length === 1 ? 'conflict is' : 'conflicts are'} unresolved.`);
       if(pc.soft.length && !($('progAck') || {}).checked) err.push('Confirm you have reviewed the linked items on the same network.');
     }
+    const start = fromInput($('f-start').value), end = fromInput($('f-end').value);
+    if(!start || !end) err.push('Enter the task duration: start and planned finish.');
+    else if(expiryMillis(end) <= expiryMillis(start)) err.push('The planned finish must be after the start.');
+    else if(expiryMillis(end) <= Date.now()) err.push('The planned finish must be in the future.');
     if(t && t !== 'LOA'){
       need('f-work','Choose the work.'); if(t === 'SFT'){ need('f-test','Choose the test.'); need('f-sys','Choose HV, LV or both.'); }
       need('f-loc','Choose the location.');
-      if(!locks.length) err.push('Select at least one lock number on the drawing as a point of isolation.');
+      if($('f-section').value.trim().length < 10) err.push('Write the section of apparatus that has been made safe.');
+      if(!poi.length) err.push('Select at least one point of isolation on the drawing.');
+      if(t === 'HVPTW' && !cme.length) err.push('Select the circuit main earths on the drawing.');
       need('f-box','Choose a lockout box.');
     }
-    if(t === 'LOA'){ need('f-area','Choose the area.'); need('f-reason','Choose the reason.'); need('f-bounds','Choose the boundaries.'); }
-    need('f-ap','Choose the issuing AP.'); need('f-cp', t === 'LOA' ? 'Choose the LOA holder.' : 'Choose the competent person.'); need('f-dur','Choose how long the document is valid for.');
+    if(t === 'LOA'){ need('f-area','Choose the location.'); need('f-loatype','Choose the type of access or work.'); need('f-access','Enter what access is given.'); need('f-loawork','Describe the work to be done.'); need('f-pplant','Enter the plant and apparatus precautions.'); need('f-paccess','Enter the access and general precautions.'); }
+    need('f-cp', t === 'LOA' ? 'Choose the recipient.' : 'Choose the competent person.');
     const plocks = t === 'LOA' ? [] : [$('f-cp').value, ...wp].filter(Boolean);
     plocks.forEach(id => { if(!cpFree(id)) err.push(`Green lock ${id} is already on ${cpLockBoxes(id)[0].id}.`); });
     const box = $('errors');
-    if(err.length){ box.innerHTML = `<b>Before issuing:</b><ul>${err.map(x => `<li>${x}</li>`).join('')}</ul>`; box.hidden = false; box.scrollIntoView({behavior:'smooth', block:'center'}); return; }
+    if(err.length){ box.innerHTML = `<b>Before saving:</b><ul>${err.map(x => `<li>${x}</li>`).join('')}</ul>`; box.hidden = false; box.scrollIntoView({behavior:'smooth', block:'center'}); return; }
     box.hidden = true;
-    const ap = apById($('f-ap').value), cp = cpById($('f-cp').value), now = stamp(), id = nextId(t), notes = $('f-notes').value.trim();
-    const base = {id, status:'Live', ap:ap.id, issued:now, expiry:expiryFrom($('f-dur').value), notes, request:pc.r.id, equip:[...pc.r.equip]};
+    const cp = cpById($('f-cp').value), now = stamp(), id = nextId(t);
+    const precautions = [...document.querySelectorAll('.prec:checked')].map(c => c.value);
+    const base = {id, status:'Pending issue', ap:'', preparedBy:ME.id, prepared:now, issued:'', start, expiry:end, precautions, precNote:$('f-precnote').value.trim(), request:pc.r.id, equip:[...pc.r.equip], sigs:{}};
     let doc, log;
     if(t === 'LOA'){
-      doc = {...base, area:$('f-area').value, reason:$('f-reason').value, bounds:$('f-bounds').value, holder:cp.id, ptw:$('f-ptw').value};
-      log = [[hhmm(now), `LOA issued by ${ap.name} to ${cp.name}. Boundaries set.`]];
+      doc = {...base, area:$('f-area').value, loaType:$('f-loatype').value, access:$('f-access').value.trim(), loaWork:$('f-loawork').value.trim(), precPlant:$('f-pplant').value.trim(), precEnv:$('f-penv').value.trim(), precAccess:$('f-paccess').value.trim(), ceRecord:$('f-cerec').checked, reason:$('f-loatype').value, bounds:$('f-paccess').value.trim(), holder:cp.id, ptw:$('f-ptw').value};
+      log = [[hhmm(now), `LOA prepared by ${ME.name} for ${cp.name}`]];
     } else {
-      doc = {...base, sys:sysList().join(' & '), work:$('f-work').value, ...(t === 'SFT' ? {test:$('f-test').value} : {}), loc:$('f-loc').value, cp:cp.id, keys:[...locks], box:$('f-box').value, loa:'', plocks};
-      log = [[hhmm(now), `Keys ${locks.join(', ')} drawn by ${ap.name}; tags hung on hooks`],[hhmm(now), `Keys placed in ${doc.box}, box locked with red box lock ${doc.box}`],[hhmm(now), `${DOC_NAME[docSet(id)]} issued to ${cp.name} as green CP locks ${plocks.join(', ')} were fitted to ${doc.box}`],[hhmm(now), `${doc.box} returned to Cabinet 3, red box lock key stored in Cabinet 4 by ${ap.name}`]];
+      doc = {...base, sys:sysList().join(' & '), work:$('f-work').value, ...(t === 'SFT' ? {test:$('f-test').value} : {}), loc:$('f-loc').value, section:$('f-section').value.trim(), poi:[...poi], cme:[...cme], keys:[...poi, ...cme], box:$('f-box').value, loa:'', cp:cp.id, plocks, xref:$('f-xref').value};
+      log = [[hhmm(now), `Prepared by ${ME.name}. Keys ${doc.keys.join(', ')} drawn; tags hung on hooks; ${doc.box} reserved`]];
     }
     if(!addEvent({op:'create', doc, log})){ box.innerHTML = '<b>Could not save.</b> This browser is blocking storage, for example in a private window.'; box.hidden = false; return; }
-    pc.r.status = 'Document issued'; pc.r.docId = id; pc.r.log.push([now, ap.name, `${DOC_NAME[docSet(id)]} ${id} issued to ${cp.name}`]); saveState();
+    pc.r.status = 'Document prepared'; pc.r.docId = id; pc.r.log.push([now, ME.name, `${DOC_NAME[docSet(id)]} ${id} prepared`]); saveState();
     location.href = recUrl(id) + '&created=1';
   });
 }
-
 
 function securityPage(){
   const hero = pageHero(crumbs('<span>Cybersecurity &amp; information assurance</span>'), 'Security design specification', 'Cybersecurity &amp; Information Assurance', 'Security architecture, information protection, risk treatment and incident response for the Isolation &amp; Document Control and Training platforms.');
@@ -990,30 +1002,36 @@ function securityPage(){
   shell('security',hero,main);
 }
 
-/* ---------- Version 8: demonstration roles ----------
-   The role switcher shows how the system would behave for each user. It is not a login and gives no
-   security: live use needs a shared database, individual logins and server-side permissions. */
-const ROLES = {contractor:'Contractor (Contractor A)', ap:'AP / SAP', lead:'Lead SAP / Control Engineer', mgmt:'Management (view only)'};
-const ROLE_KEY = 'pt-role-v8', V8_KEY = 'pt-v8-state';
-const ROLE = (() => { try { const r = localStorage.getItem(ROLE_KEY); return ROLES[r] ? r : 'ap'; } catch(_) { return 'ap'; } })();
-const STAFF = ROLE !== 'contractor', CAN_REVIEW = ROLE === 'ap' || ROLE === 'lead', IS_LEAD = ROLE === 'lead';
-const CONTRACTOR_PAGES = new Set(['home','requests','requestnew','requestrec','security']);
-const MY_COMPANY = 'Contractor A', CONTRACTORS = ['Contractor A','Contractor B','Contractor C'];
+/* ---------- Version 14: sign-in and access ----------
+   Demonstration sign-in: every person signs in with their own number and PIN. It shows which actions each
+   role can take. It is not security: anyone can read this page's code. Live use needs individual accounts,
+   a shared database and permission checks on a server.
+   SAP: full access. AP: prepares documents, reviews requests and records actions, but cannot issue or cancel
+   a PTW or SFT (an AP marked as LOA authorised can issue and cancel an LOA). Requester: sees everything,
+   raises document, isolation and energisation requests only. */
+const REQUESTERS = [{id:'RQ01',name:'Requester 1',company:'Contractor A'},{id:'RQ02',name:'Requester 2',company:'Contractor B'},{id:'RQ03',name:'Requester 3',company:'Contractor C'},{id:'RQ04',name:'Requester 4',company:'Commissioning team'}];
+const USER_KEY = 'ctl-user-v14', V8_KEY = 'pt-v8-state', DEMO_PIN = '1234';
+const ME = (() => { try { const id = localStorage.getItem(USER_KEY); return AP_LIST.find(a => a.id === id && a.status === 'Active') || REQUESTERS.find(r => r.id === id) || null; } catch(_) { return null; } })();
+const ROLE = !ME ? 'guest' : ME.id.startsWith('RQ') ? 'requester' : ME.role === 'SAP' ? 'sap' : 'ap';
+const STAFF = ROLE === 'ap' || ROLE === 'sap', CAN_REVIEW = STAFF, IS_SAP = ROLE === 'sap', IS_LEAD = IS_SAP && Boolean(ME.lead), CAN_LOA = IS_SAP || (ROLE === 'ap' && Boolean(ME.loa));
+const MY_COMPANY = ROLE === 'requester' ? ME.company : '', CONTRACTORS = [...new Set(REQUESTERS.map(r => r.company))];
 function roleBar(){
-  return `<div class="rolebar" role="region" aria-label="Demonstration role"><span class="rolebar-tag">Demo · example data</span>
-    <label><span>View as</span><select id="roleSelect">${Object.entries(ROLES).map(([k,v]) => `<option value="${k}"${k===ROLE?' selected':''}>${esc(v)}</option>`).join('')}</select></label>
-    <button type="button" id="resetDemo">Reset demo</button></div>`;
+  if(!ME) return '';
+  return `<div class="rolebar" role="region" aria-label="Signed in"><span class="rolebar-tag">Demo · example data</span>
+    <span class="rolebar-who">${esc(ME.name)} · ${esc(roleName())}</span>
+    <button type="button" id="signOut">Sign out</button><button type="button" id="resetDemo">Reset demo</button></div>`;
 }
 function wireRoleBar(){
-  document.getElementById('roleSelect').addEventListener('change', e => { try { localStorage.setItem(ROLE_KEY, e.target.value); } catch(_){} location.href = U('index.html'); });
+  const so = document.getElementById('signOut'); if(!so) return;
+  so.addEventListener('click', () => { try { localStorage.removeItem(USER_KEY); } catch(_){} location.href = U('index.html'); });
   document.getElementById('resetDemo').addEventListener('click', () => {
-    if(!confirm('Reset the demo? This clears requests, programmes and documents made on this device and reloads the example data.')) return;
+    if(!confirm('Reset the demo? This clears requests, programmes, documents and precautions added on this device and reloads the example data.')) return;
     try { localStorage.removeItem(V8_KEY); localStorage.removeItem(STORE); } catch(_){}
     location.href = U('index.html');
   });
 }
 function restrictedPage(){
-  shell('', pageHero(crumbs('<span>Not available</span>'), 'Access', 'Not available in this role', 'This page is not available to this role. Use the View as menu at the bottom of the screen to change role.'), '');
+  shell('', pageHero(crumbs('<span>Not available</span>'), 'Access', 'Not available to your role', 'Requesters can see every register and raise requests. Preparing and issuing safety documents is for the AP office.'), '');
 }
 
 /* ---------- Equipment and how it connects ----------
@@ -1103,10 +1121,10 @@ function seedState(){
   const tomorrow = (h, m = 0) => { const d = new Date(base); d.setDate(d.getDate() + 1); d.setHours(h, m, 0, 0); return stamp(d); };
   const lead = 'AP01 (placeholder)';
   const acts = [
-    {id:'ACT-001',ref:'POR-2026-0001',type:'POR',status:'Planned',reqBy:'Commissioning team',title:'Energise LV Main Distribution B',equip:['LV|lvt4|LV Main Distribution B'],at:t(150),clearBy:t(-15),until:t(240),owner:'Lead SAP',notes:'Example. Linked documents to be cleared before switching.'},
-    {id:'ACT-002',ref:'POR-2026-0002',type:'POR',status:'Planned',reqBy:'Client',title:'Energise Colo 2 Cell 3 XFM01',equip:['XFM01-C2-3'],at:t(180),clearBy:t(40),until:t(300),owner:'Control Engineer',notes:'Example. Commissioning team waiting on this transformer.'},
+    {id:'ACT-001',ref:'ER-2026-0001',type:'POR',status:'Planned',reqBy:'Commissioning team',title:'Energise LV Main Distribution B',equip:['LV|lvt4|LV Main Distribution B'],at:t(150),clearBy:t(-15),until:t(240),owner:'Lead SAP',notes:'Example. Linked documents to be cleared before switching.'},
+    {id:'ACT-002',ref:'ER-2026-0002',type:'POR',status:'Planned',reqBy:'Client',title:'Energise Colo 2 Cell 3 XFM01',equip:['XFM01-C2-3'],at:t(180),clearBy:t(40),until:t(300),owner:'Control Engineer',notes:'Example. Commissioning team waiting on this transformer.'},
     {id:'ACT-003',ref:'IR-2026-0001',type:'IR',status:'In progress',reqBy:'Commissioning team',title:'Isolate Colo 4 Cell 3 UPM',equip:['UPM-C4-3'],at:t(60),clearBy:'',until:t(360),owner:'Lead SAP',notes:'Example.'},
-    {id:'ACT-004',ref:'POR-2026-0003',type:'POR',status:'Planned',reqBy:'Client',title:'Energise Colo 3 Cell 2 XFM01',equip:['XFM01-C3-2'],at:t(300),clearBy:t(170),until:t(400),owner:'Control Engineer',notes:'Example.'},
+    {id:'ACT-004',ref:'ER-2026-0003',type:'POR',status:'Planned',reqBy:'Client',title:'Energise Colo 3 Cell 2 XFM01',equip:['XFM01-C3-2'],at:t(300),clearBy:t(170),until:t(400),owner:'Control Engineer',notes:'Example.'},
     {id:'ACT-005',ref:'CA-2026-0001',type:'Commissioning',status:'Planned',reqBy:'Commissioning team',title:'Load-bank testing, Colo 3 Cell 4',equip:['XFM02-C3-4'],at:t(240),clearBy:t(210),until:t(420),owner:'Lead SAP',notes:'Example. Equipment reserved for commissioning.'},
     {id:'ACT-006',ref:'IR-2026-0002',type:'IR',status:'Planned',reqBy:'Client',title:'Isolate Colo 2 Cell 3 UPM for cable termination',equip:['UPM-C2-3'],at:t(120),clearBy:'',until:t(260),owner:'Control Engineer',notes:'Example. Overlaps the POR on the same cell.'}
   ];
@@ -1130,6 +1148,7 @@ let STATE = null, STATE_SAVES = true;
 function migrateActs(){
   Object.values(STATE.programmes || {}).forEach(p => ['draft','published'].forEach(k => (p[k] || []).forEach(a => {
     if(a.type === 'Energisation') a.type = 'POR'; if(a.type === 'Isolation') a.type = 'IR';
+    if(/^POR-/.test(a.ref || '')) a.ref = a.ref.replace(/^POR-/, 'ER-');
     a.status = a.status || 'Planned'; a.reqBy = a.reqBy || 'Commissioning team'; a.ref = a.ref || a.id;
   })));
 }
@@ -1139,21 +1158,21 @@ function loadState(){
 }
 function saveState(){ try { localStorage.setItem(V8_KEY, JSON.stringify(STATE)); STATE_SAVES = true; } catch(_) { STATE_SAVES = false; } return STATE_SAVES; }
 const reqById = id => STATE.requests.find(r => r.id === id);
-const visibleRequests = () => ROLE === 'contractor' ? STATE.requests.filter(r => r.company === MY_COMPANY) : STATE.requests;
+const visibleRequests = () => STATE.requests;
 const reqUrl = id => U(`request.html?id=${encodeURIComponent(id)}`);
 const reqLink = id => `<a class="mono" href="${reqUrl(id)}">${esc(id)}</a>`;
 const eqUrl = id => U(`equipment.html?id=${encodeURIComponent(id)}`);
 const eqLink = id => STAFF ? `<a class="plink" href="${eqUrl(id)}">${esc(eqName(id))}</a>` : esc(eqName(id));
 const leadPeople = () => DATA.ap.filter(a => a.lead && a.status === 'Active');
-const whoNow = () => ROLE === 'contractor' ? MY_COMPANY : (leadPeople()[0] || {name:'Lead SAP'}).name;
+const whoNow = () => ME ? ME.name : (leadPeople()[0] || {name:'Lead SAP'}).name;
 const docTypeName = t => (TYPES.find(x => x[1] === t) || [t])[0];
 const docTypeShort = t => ({HVPTW:'HV PTW', LVPTW:'LV PTW', SFT:'SFT', LOA:'LOA'}[t] || t);
 const programmeOf = day => STATE.programmes[day];
 const isPublished = day => { const p = programmeOf(day); return Boolean(p && p.rev); };
 const ACTIVE_ACT = a => !['Complete','Postponed','Cancelled'].includes(a.status || 'Planned');
 const publishedToday = () => isPublished(todayKey()) ? programmeOf(todayKey()).published.filter(ACTIVE_ACT) : [];
-const TYPE_LABEL = {POR:'Power on Request (POR)', IR:'Isolation Request (IR)', Commissioning:'Commissioning activity', Testing:'Testing', Restriction:'Restriction'};
-const TYPE_PREFIX = {POR:'POR', IR:'IR', Commissioning:'CA', Testing:'TA', Restriction:'RS'};
+const TYPE_LABEL = {POR:'Energisation request (ER)', IR:'Isolation Request (IR)', Commissioning:'Commissioning activity', Testing:'Testing', Restriction:'Restriction'};
+const TYPE_PREFIX = {POR:'ER', IR:'IR', Commissioning:'CA', Testing:'TA', Restriction:'RS'};
 const ACT_STATUS = ['Planned','In progress','Complete','Postponed','Cancelled'];
 /* Overlap: two programme items on the same or connected equipment at the same time. */
 function programmeOverlaps(list){
@@ -1250,8 +1269,8 @@ function requestsPage(){
   const rows = visibleRequests();
   const n = s => rows.filter(r => r.status === s).length;
   const statuses = ['All', 'New', 'Under review', 'Information required', 'Accepted for planning', 'Deferred', 'Declined', 'Document issued'];
-  const hero = pageHero(crumbs('<span>Document requests</span>'), ROLE === 'contractor' ? 'Contractor requests' : 'AP office register', ROLE === 'contractor' ? 'My document requests' : 'Document requests', ROLE === 'contractor' ? 'Submit a request and follow its progress. An accepted request is not permission to work.' : 'Every safety document starts with a request. Review it and check the programme before any planning begins.',
-    ROLE === 'mgmt' ? '' : `<div class="cta" style="margin-top:22px"><a class="btn primary" href="${U('request-new.html')}">New request</a></div>`);
+  const hero = pageHero(crumbs('<span>Document requests</span>'), false ? '' : 'AP office register', 'Document requests', false ? 'Submit a request and follow its progress. An accepted request is not permission to work.' : 'Every safety document starts with a request. Review it and check the programme before any planning begins.',
+    `<div class="cta" style="margin-top:22px"><a class="btn primary" href="${U('request-new.html')}">New request</a></div>`);
   const main = `<section class="block"><div class="wrap">
     <div class="toolbar slim">
       <label class="search">${I.search}<input id="q" type="search" placeholder="Search reference, equipment or contractor" aria-label="Search requests"></label>
@@ -1283,7 +1302,7 @@ function requestNewPage(){
   const hero = pageHero(crumbs(`<a href="${U('requests.html')}">Document requests</a>`, '<span>New request</span>'), 'Document request', 'New document request', 'Tell the AP office what you need and when. The AP office reviews every request before any planning begins.');
   const main = `<section class="block"><div class="wrap"><form class="docform" id="rform" novalidate>
     <div class="fgroup"><h3>Who</h3><div class="fgrid">
-      <label class="f"><span>Contractor *</span><select id="r-company"${ROLE === 'contractor' ? ' disabled' : ''}>${opts(CONTRACTORS,'Choose the contractor')}</select></label>
+      <label class="f"><span>Contractor *</span><select id="r-company"${ROLE === 'requester' ? ' disabled' : ''}>${opts(CONTRACTORS,'Choose the contractor')}</select></label>
       <label class="f"><span>Requesting person *</span><input id="r-by" type="text" maxlength="80" autocomplete="off"></label>
       <label class="f"><span>Phone or email *</span><input id="r-contact" type="text" maxlength="100" autocomplete="off"></label>
       <label class="f"><span>Proposed recipient (CP) *</span><select id="r-cp">${opts(DATA.cp.filter(c => c.status === 'Active').map(c => [`${c.name} · green lock ${c.id}`, c.id]),'Choose the CP')}</select></label>
@@ -1307,7 +1326,7 @@ function requestNewPage(){
   </form></div></section>`;
   shell('requestnew', hero, main);
   const $ = id => document.getElementById(id), equip = [];
-  if(ROLE === 'contractor') $('r-company').value = MY_COMPANY;
+  if(ROLE === 'requester'){ $('r-company').value = MY_COMPANY; $('r-by').value = ME.name; }
   eqPicker('r-eq','r-add','r-list',equip);
   $('rform').addEventListener('submit', e => {
     e.preventDefault();
@@ -1350,7 +1369,7 @@ const REVIEW_CHECKS = ['The proposed work activity is sufficiently described','T
 function reviewPanel(r, chk){
   if(!CAN_REVIEW) return '';
   const hv = r.equip.some(id => (EQUIP.get(id) || {}).sys === 'HV');
-  const aps = DATA.ap.filter(a => a.status === 'Active' && (!hv || /HV/.test(a.auth)));
+  const aps = DATA.ap.filter(a => a.status === 'Active' && a.id === ME.id);
   const pickAp = `<label class="f"><span>Reviewing AP or SAP *</span><select id="rvAp">${opts(aps.map(a => [`${a.name} · ${a.role} · ${a.auth}`, a.id]), 'Select your name')}</select></label>`;
   if(r.status === 'New') return `<div class="panel"><h3>AP office</h3><p>Start the review to show the rest of the AP office you have this request.</p>${pickAp.replace('<label class="f">','<label class="f" style="margin-top:12px">')}<p class="errors" id="rvErr" hidden></p><button type="button" class="btn primary small" id="rvStart" style="margin-top:12px">Start review</button></div>`;
   if(['Information required','Deferred'].includes(r.status)) return `<div class="panel"><h3>AP office</h3><p>${r.status === 'Deferred' ? 'Held. Reopen it when the restriction has cleared.' : 'Waiting on the contractor. You can reopen it if the information arrives another way.'}</p>${pickAp.replace('<label class="f">','<label class="f" style="margin-top:12px">')}<p class="errors" id="rvErr" hidden></p><button type="button" class="btn ghost small" id="rvStart" style="margin-top:12px">Reopen review</button></div>`;
@@ -1369,7 +1388,7 @@ function reviewPanel(r, chk){
 function overrideHtml(sigs, label){
   const leads = leadPeople();
   return `<div class="panel override"><h3>Resolve programme conflict</h3><p>${esc(label)} Only the Lead SAP or Control Engineer can record this. It does not authorise any switching or work.</p>
-    <label class="f" style="margin-top:12px"><span>Authorised person *</span><select id="ovBy">${opts(leads.map(a => [`${a.name} · ${a.role}`, a.id]),'Select your name')}</select></label>
+    <label class="f" style="margin-top:12px"><span>Authorised person *</span><select id="ovBy">${opts(leads.filter(a => a.id === ME.id).map(a => [`${a.name} · ${a.role}`, a.id]),'Select your name')}</select></label>
     <label class="f" style="margin-top:12px"><span>Reason *</span><textarea id="ovWhy" rows="3" maxlength="500"></textarea></label>
     <p class="errors" id="ovErr" hidden></p><button type="button" class="btn primary small" id="ovSave" style="margin-top:12px">Record resolution</button></div>`;
 }
@@ -1385,9 +1404,9 @@ function wireOverride(r, sigs, done){
 }
 function requestRecPage(){
   const qs = new URLSearchParams(location.search), r = reqById(qs.get('id'));
-  if(!r || (ROLE === 'contractor' && r.company !== MY_COMPANY)){ shell('requests', pageHero(crumbs(`<a href="${U('requests.html')}">Document requests</a>`), 'Request', 'Request not found', 'Open the register and select a request.'), ''); return; }
+  if(!r){ shell('requests', pageHero(crumbs(`<a href="${U('requests.html')}">Document requests</a>`), 'Request', 'Request not found', 'Open the register and select a request.'), ''); return; }
   const chk = reqCheck(r), hard = unresolvedHard(r, chk), open = OPEN_STATUSES.includes(r.status);
-  document.title = `${r.id} · Powertec Isolation & Safety Document Control`;
+  document.title = `${r.id} · Controlink by Powertec`;
   const hero = `<section class="hero"><span class="orb" aria-hidden="true"></span><div class="wrap">
     <nav class="crumbs"><a href="${U('index.html')}">Home</a><span>/</span><a href="${U('requests.html')}">Document requests</a><span>/</span><span>${esc(r.id)}</span></nav>
     <div class="rec-head"><div><div class="rec-id">${esc(r.id)}</div><h1 style="font-size:clamp(28px,4.4vw,46px)">${esc(r.work)}</h1></div>${chip(r.status)}</div>
@@ -1398,7 +1417,7 @@ function requestRecPage(){
   if(STAFF) side += (open ? checkPanel(r, chk) : '') + (open ? reviewPanel(r, chk) : '');
   const sigs = hard.map(i => i.sig);
   if(IS_LEAD && open && hard.length) side += overrideHtml(sigs, `${hard.length} programme ${hard.length === 1 ? 'conflict needs' : 'conflicts need'} a recorded decision.`);
-  if(ROLE === 'contractor' && r.status === 'Information required') side += `<div class="panel"><h3>Reply to the AP office</h3><label class="f"><span>Your reply *</span><textarea id="crReply" rows="3" maxlength="500"></textarea></label><label class="f" style="margin-top:12px"><span>RAMS reference</span><input id="crRams" type="text" maxlength="60" value="${esc(r.rams)}"></label><p class="errors" id="crErr" hidden></p><button type="button" class="btn primary small" id="crSend" style="margin-top:12px">Send to AP office</button></div>`;
+  if(ROLE === 'requester' && r.company === MY_COMPANY && r.status === 'Information required') side += `<div class="panel"><h3>Reply to the AP office</h3><label class="f"><span>Your reply *</span><textarea id="crReply" rows="3" maxlength="500"></textarea></label><label class="f" style="margin-top:12px"><span>RAMS reference</span><input id="crRams" type="text" maxlength="60" value="${esc(r.rams)}"></label><p class="errors" id="crErr" hidden></p><button type="button" class="btn primary small" id="crSend" style="margin-top:12px">Send to AP office</button></div>`;
   side += `<div class="panel"><h3>Activity log</h3><ol class="log">${r.log.map(([t,w,m]) => `<li><time>${esc(shortStamp(t))}</time><span><b>${esc(w)}</b> · ${esc(m)}</span></li>`).join('')}</ol></div>`;
   const main = `<section class="block"><div class="wrap"><div class="rec-grid"><div>${body}</div><aside class="side">${side}</aside></div><a class="back" href="${U('requests.html')}">← Back to document requests</a></div></section>`;
   shell('requests', hero, main);
@@ -1466,14 +1485,14 @@ function programmePage(){
       <label class="f wide"><span>Notes <small>Optional</small></span><textarea id="a-notes" rows="2" maxlength="300"></textarea></label>
     </div><p class="errors" id="aErr" hidden style="margin-top:12px"></p><div class="decision"><button type="submit" class="btn primary small" id="aSave">Save to draft</button><button type="button" class="btn ghost small" id="aCancel" hidden>Cancel edit</button></div></form>
     <div class="fgroup publish"><h3>Publish</h3><p>${changed ? 'You have changes that the AP office cannot see until you publish them.' : 'The published programme is up to date.'}</p>
-      <label class="f" style="margin-top:12px"><span>Published by *</span><select id="pBy">${opts(leadPeople().map(a => [`${a.name} · ${a.role}`, a.id]),'Select your name')}</select></label>
+      <label class="f" style="margin-top:12px"><span>Published by *</span><select id="pBy">${opts(leadPeople().filter(a => a.id === ME.id).map(a => [`${a.name} · ${a.role}`, a.id]),'Select your name')}</select></label>
       ${programmeOverlaps(p.draft).length ? '<ul class="checks cancel-checks" style="margin-top:12px"><li><label><input type="checkbox" id="pOv"><span>I have reviewed the overlaps and agreed the order of work</span></label></li></ul>' : ''}
       <p class="errors" id="pErr" hidden style="margin-top:12px"></p><button type="button" class="btn primary small" id="pPublish" style="margin-top:12px"${changed || !p.rev ? '' : ' disabled'}>Publish revision ${p.rev + 1}</button></div>` : '';
   const main = `<section class="block"><div class="wrap">
     ${status}
     ${changed ? '<p class="notice-warn" style="margin-top:12px"><b>Draft changes.</b> You are viewing your draft. Checks use the published revision.</p>' : ''}
     ${(() => { const o = programmeOverlaps(list), h = o.filter(x => isHard(x.rel)).length; return o.length ? `<p class="notice-warn" style="margin-top:12px"><b>${o.length} ${o.length === 1 ? 'overlap' : 'overlaps'} on this programme${h ? `, ${h} on the same or directly connected equipment` : ''}.</b> Open the items marked Overlap and agree an order before work starts.</p>` : ''; })()}
-    <div class="acts">${sorted.length ? sorted.map(a => actCard(a, day, IS_LEAD)).join('') : `<p class="empty-box">${IS_LEAD ? 'Nothing entered yet. Add the PORs, Isolation Requests and commissioning activities agreed at the meeting.' : 'No activities have been published for this date.'}</p>`}</div>
+    <div class="acts">${sorted.length ? sorted.map(a => actCard(a, day, IS_LEAD)).join('') : `<p class="empty-box">${IS_LEAD ? 'Nothing entered yet. Add the energisation requests, isolation requests and commissioning activities agreed at the meeting.' : 'No activities have been published for this date.'}</p>`}</div>
     <p class="hint" style="margin-top:14px">The programme shows coordination requirements. It does not replace the Control Engineer's authority or the approved switching process.</p>
     ${form}
     ${(p.log || []).length ? `<div class="panel" style="margin-top:20px"><h3>Programme log</h3><ol class="log">${p.log.map(([t,w,m]) => `<li><time>${esc(shortStamp(t))}</time><span><b>${esc(w)}</b> · ${esc(m)}</span></li>`).join('')}</ol></div>` : ''}
@@ -1615,13 +1634,653 @@ function guidePage(){
   shell(key, hero, `<section class="block"><div class="wrap gc">${part('body')}</div></section>`);
 }
 
+/* ==========================================================================================
+   Version 14 · Controlink by Powertec
+   Electronic safety documents, e-signatures, rule checks, isolation and energisation requests,
+   additional precautions register, site rule references, A4 print.
+   ========================================================================================== */
+
+/* ---------- Rule references ----------
+   Wording is Powertec's own. The default references follow the DNO rules supplied for the
+   demonstration; each site replaces them with its own safety rule numbers on the Site safety rules page. */
+const RULES = [
+  {k:'issueAuth', text:'A PTW or SFT is issued, and cancelled, only by an SAP.', ref:'4.6.1(a), 4.6.3(b)'},
+  {k:'loaAuth', text:'An LOA is issued, and cancelled, by an SAP or by an AP specially authorised for LOAs.', ref:'4.8.1(a), 4.8.3'},
+  {k:'ceAuth', text:'A PTW is issued only with the Control Engineer\'s authority, and the Control Engineer is told when it is cancelled.', ref:'4.6.1(b), 4.6.3(b)'},
+  {k:'dead', text:'The apparatus is dead.', ref:'4.1.1(a)'},
+  {k:'isolated', text:'The apparatus is isolated and locked off from every point of supply, including voltage and auxiliary transformers, common neutral earthing equipment and any other source.', ref:'4.1.1(b)'},
+  {k:'caution', text:'A caution notice is fixed at every point of isolation.', ref:'4.1.1(b)'},
+  {k:'earthed', text:'The apparatus is connected to earth by approved means at every point of disconnection of the HV supply, or between those points and the point of work.', ref:'4.1.1(c)'},
+  {k:'screened', text:'Screens are fitted where needed, and danger notices are fixed on and next to live apparatus.', ref:'4.1.1(d)'},
+  {k:'identified', text:'The apparatus has been identified at the point of work by approved means.', ref:'4.1.1(e)'},
+  {k:'conversant', text:'The issuer and the recipient both fully understand the parts of the system involved.', ref:'4.1.1(f)'},
+  {k:'receipt', text:'The recipient has read the document, explained back the safe working area, the work and the precautions, and will brief the working party.', ref:'4.6.2(a), 4.8.2(a)'},
+  {k:'cpOnly', text:'The recipient is a competent person and keeps the document with them while the work is carried out.', ref:'4.6.2(b), 4.8.2(b)'},
+  {k:'parties', text:'Each working party has its own document, cross-referenced to the others.', ref:'4.6.2(c), 4.8.2(c)'},
+  {k:'sftPtw', text:'An SFT is not issued while a PTW on the same apparatus is live. Each such PTW is first cleared and cancelled, or suspended.', ref:'4.6.3(a)(ii)'},
+  {k:'clearance', text:'At clearance the recipient records whether gear and tools have been removed, whether additional earths are removed or accounted for, and whether the work is complete.', ref:'4.6.3(b)'},
+  {k:'cme', text:'Circuit main earths stay on until every PTW that relies on them is cancelled.', ref:'4.6.3(c)'},
+  {k:'suspend', text:'Suspending a PTW follows the approved procedure.', ref:'4.6.4'},
+  {k:'transfer', text:'Transferring a document to another competent person follows the approved procedure.', ref:'4.6.5'},
+  {k:'loaDuration', text:'An LOA stays in force no longer than the work needs.', ref:'PG4.1'},
+  {k:'loaCe', text:'The Control Engineer records the issue and cancellation of an LOA where the work could affect the system or strict access control is needed.', ref:'PG4.2'}
+];
+const ruleRef = k => { const o = (STATE.ruleRefs || {})[k]; return o != null ? o : (RULES.find(r => r.k === k) || {}).ref || ''; };
+const ruleText = k => (RULES.find(r => r.k === k) || {}).text || '';
+const refTag = k => ruleRef(k) ? `<span class="rref">Rule ${esc(ruleRef(k))}</span>` : '';
+
+/* ---------- Additional precautions (starting list; the SAP adds to it) ---------- */
+const PREC_SEED = [
+  ['Personal supervision by the SAP for access to orifices or busbars. The SAP indicates the access and proves the conductors dead before access is allowed.','WB1.2',false],
+  ['Prove dead by closing earth switches, and check spouts with an approved voltage indicator.','WB1.6.2(d)',false],
+  ['Additional earth applied to spare panels with cables made off.','WB1.6.2',false],
+  ['Spout shutters on withdrawable apparatus locked.','WB1.1',false],
+  ['"Circuit in Commission" notices on adjacent panels, with a transparent cover where they are not screened.','WB5.1.3',false],
+  ['"Protection Abnormal" notice attached.','WB5.2',true],
+  ['Auxiliary and battery supplies made dead or shrouded.','WB4, WB5.1.1',false],
+  ['Approved insulated tools and PPE to be used.','WB5.1.2',false],
+  ['SF6 equipment: notice displayed, and precautions taken where gas could build up.','WB1.5.4',false],
+  ['Battery energy storage units isolated from the system.','WB3.5',false],
+  ['Additional earths applied to capacitors.','WB3.4',false],
+  ['Oil: spills avoided and contamination controlled, with PPE as required.','WB1.3',false],
+  ['Cable identified and proved dead by spiking. The Control Engineer agrees to the spiking.','WC3.1.3',true],
+  ['Control Engineer informed before work on auxiliary batteries.','WB4.2',true],
+  ['Control Engineer informed before work on protection or auxiliary wiring.','WB5, WB5.2',true],
+  ['Barriers and signs at the boundary of the work area.','',false]
+].map(([text, ref, ce], i) => ({id:`PR-${String(i+1).padStart(3,'0')}`, text, ref, ce, by:'Starting list', at:'', status:'Active'}));
+const precById = id => (STATE.precautions || []).find(p => p.id === id);
+const activePrecautions = () => (STATE.precautions || []).filter(p => p.status !== 'Retired');
+
+const LOA_TYPES = ['Work near, but outside the working and access clearance from, exposed live HV conductors','Work on plant operated by, or containing, compressed air or other gases','Other access or work under an approved procedure'];
+
+/* ---------- People and helpers ---------- */
+const personOf = id => apById(id) || cpById(id) || REQUESTERS.find(r => r.id === id) || null;
+const personName = id => (personOf(id) || {name:id || ''}).name;
+const roleName = () => ROLE === 'sap' ? (ME.lead ? 'SAP · Lead SAP / Control Engineer' : 'SAP') : ROLE === 'ap' ? (ME.loa ? 'AP · LOA authorised' : 'AP') : 'Requester';
+const fmtDate = s => s ? `${String(s).slice(8,10)}/${String(s).slice(5,7)}/${String(s).slice(0,4)}` : '';
+const isEarth = id => /earth switch/i.test((DATA.keys.find(k => k.id === id) || {}).point || '');
+const lockPoint = id => { const k = DATA.keys.find(x => x.id === id); return k ? `${k.board} · ${k.point}` : id; };
+const HOLDING = ['Live','Suspended','Cleared'];
+const canIssue = set => set === 'loa' ? CAN_LOA : IS_SAP;
+const today10 = () => stamp().slice(0,10);
+
+/* Give every document the electronic fields, including the example records. */
+function normaliseDocs(){
+  ISO_SETS.forEach(set => DATA[set].forEach(d => {
+    if(!d.poi){ d.poi = (d.keys || []).filter(id => !isEarth(id)); d.cme = (d.keys || []).filter(isEarth); }
+    if(!d.precautions) d.precautions = [];
+    if(!d.start && d.issued) d.start = d.issued;
+  }));
+  DATA.loa.forEach(d => {
+    if(d.access == null){ d.access = d.area; d.loaWork = d.reason; d.precAccess = d.bounds; d.precPlant = d.precPlant || ''; d.precEnv = d.precEnv || ''; }
+    if(!d.precautions) d.precautions = [];
+    if(!d.start && d.issued) d.start = d.issued;
+  });
+}
+
+/* ---------- Electronic signatures ---------- */
+function sigHtml(key, label, who){
+  return `<div class="sig" data-sig="${key}"><div class="sig-head"><span>${esc(label)}</span><button type="button" class="sig-clear" data-sig-clear>Clear</button></div>
+    <canvas width="600" height="170" aria-label="${esc(label)}: sign here"></canvas><div class="sig-who">${esc(who || '')}</div></div>`;
+}
+function wireSigs(root = document){
+  const pads = {};
+  root.querySelectorAll('.sig').forEach(el => {
+    const c = el.querySelector('canvas'), x = c.getContext('2d'); let drawn = false, down = false, last = null;
+    x.lineWidth = 2.6; x.lineCap = 'round'; x.lineJoin = 'round'; x.strokeStyle = x.fillStyle = '#0d1b2a';
+    const pos = e => { const r = c.getBoundingClientRect(); return [(e.clientX - r.left) * c.width / r.width, (e.clientY - r.top) * c.height / r.height]; };
+    c.addEventListener('pointerdown', e => { down = true; last = pos(e); try { c.setPointerCapture(e.pointerId); } catch(_){} x.beginPath(); x.arc(last[0], last[1], 1.3, 0, 7); x.fill(); drawn = true; e.preventDefault(); });
+    c.addEventListener('pointermove', e => { if(!down) return; const p = pos(e); x.beginPath(); x.moveTo(last[0], last[1]); x.lineTo(p[0], p[1]); x.stroke(); last = p; drawn = true; e.preventDefault(); });
+    ['pointerup','pointercancel'].forEach(t => c.addEventListener(t, () => { down = false; }));
+    el.querySelector('[data-sig-clear]').addEventListener('click', () => { x.clearRect(0, 0, c.width, c.height); drawn = false; });
+    pads[el.dataset.sig] = () => drawn ? c.toDataURL('image/png') : '';
+  });
+  return pads;
+}
+const mySig = img => ({by:ME.id, name:ME.name, role:roleName(), at:stamp(), img});
+const cpSig = (id, img) => { const c = cpById(id) || {name:id}; return {by:id, name:c.name, role:'Competent person', at:stamp(), img}; };
+
+/* ---------- Document sheet (screen and A4 print) ---------- */
+const DOC_TITLE = {hvptw:'HV Permit to Work', lvptw:'LV Permit to Work', sft:'Sanction for Test', loa:'Limitation of Access'};
+function sigCell(s){
+  if(!s) return '<span class="sh-sig empty">Not signed</span>';
+  return `<span class="sh-sig">${s.img ? `<img src="${s.img}" alt="Signature of ${esc(s.name)}">` : '<i>Example record, no signature image</i>'}<span>${esc(s.name)} · ${esc(s.role)}</span></span>`;
+}
+const signRow = (s, label) => `<div class="sh-signrow"><div class="sh-signbox"><small>${label}</small>${sigCell(s)}</div><div><small>Time</small><b>${s ? esc(String(s.at).slice(11)) : ''}</b></div><div><small>Date</small><b>${s ? esc(fmtDate(s.at)) : ''}</b></div></div>`;
+const choice = (opts2, v) => opts2.map(o => v ? (o === v ? `<b>${esc(o)}</b>` : `<s>${esc(o)}</s>`) : esc(o)).join(' / ');
+function lockTable(ids, box){
+  if(!ids || !ids.length) return '<p class="sh-none">None recorded</p>';
+  return `<table class="sh-table"><thead><tr><th>Point</th><th>Safety lock</th><th>Lockout box</th></tr></thead><tbody>${ids.map(id => `<tr><td>${esc(lockPoint(id))}</td><td><b>${esc(id)}</b></td><td>${esc(box || '—')}</td></tr>`).join('')}</tbody></table>`;
+}
+function precList(d){
+  const list = (d.precautions || []).map(precById).filter(Boolean);
+  const items = list.map(p => `<li>${esc(p.text)}${p.ref ? ` <small>(${esc(p.ref)})</small>` : ''}</li>`).join('');
+  return (items ? `<ol class="sh-prec">${items}</ol>` : '<p class="sh-none">None</p>') + (d.precNote ? `<p class="sh-text">${esc(d.precNote)}</p>` : '');
+}
+function docSheet(r, set){
+  const S = r.sigs || {}, loa = set === 'loa', sft = set === 'sft';
+  const rec = recipientId(r), issuer = S.issue ? S.issue.name : r.ap ? personName(r.ap) : '';
+  const head = (n) => `<header class="sh-head"><div><b>${DOC_TITLE[set]}</b><small>Controlink by Powertec · site electrical safety rules apply</small></div><div class="sh-no"><small>No.</small><b>${esc(r.id)}</b></div></header>`;
+  const foot = (n) => `<footer class="sh-foot"><span>${esc(r.id)} · ${DOC_TITLE[set]}</span><span>Page ${n} of 2</span></footer>`;
+  const dur = `<div class="sh-dur"><span>Task duration</span><b>${esc(shortStampFull(r.start))}</b><span>to</span><b>${esc(shortStampFull(r.expiry))}</b></div>`;
+  const to = `<div class="sh-line"><small>Issued by</small><b>${esc(issuer || '—')}</b><small>To</small><b>${esc(personName(rec) || '—')}</b></div>`;
+  const ce = r.ceAuth ? `<p class="sh-ce">Control Engineer's authority: <b>${esc(personName(r.ceAuth.by))}</b> at ${esc(shortStampFull(r.ceAuth.at))}</p>` : '';
+  let p1;
+  if(loa){
+    p1 = `${to}<p class="sh-lead">Permission is given to carry out the work described below.</p>
+      <h5>Location</h5><p class="sh-text">${esc(r.area || '')}</p>
+      <h5>Access to</h5><p class="sh-text">${esc(r.access || '')}</p>
+      <h5>Work to be done</h5><p class="sh-text">${esc(r.loaWork || '')}</p>
+      <h5>Safety precautions applicable</h5>
+      <p class="sh-text"><small>a) Plant and apparatus</small> ${esc(r.precPlant || '—')}</p><p class="sh-text"><small>b) Environment</small> ${esc(r.precEnv || '—')}</p><p class="sh-text"><small>c) Access / general</small> ${esc(r.precAccess || '—')}</p>
+      <h5>Additional precautions</h5>${precList(r)}
+      ${r.ceRecord ? `<p class="sh-ce">Control Engineer to record this LOA${r.ceAuth ? `: recorded by <b>${esc(personName(r.ceAuth.by))}</b>` : ''}</p>` : ''}
+      ${signRow(S.issue, 'Issued by')}
+      <h4>2. Receipt</h4><p class="sh-stmt">I accept responsibility for carrying out the work detailed on this Limitation of Access in line with the site electrical safety rules. No other work will be done by me, or by anyone under my charge, at the location above.</p>
+      ${signRow(S.receipt, 'Received by')}`;
+  } else {
+    p1 = `${to}<p class="sh-lead">The section of apparatus that has been made safe in accordance with site electrical safety rules is as follows</p>
+      <div class="sh-text sh-box">${esc(r.section || '') || '<span class="sh-none">Not recorded (example record)</span>'}</div>
+      <p class="sh-live">TREAT ALL OTHER APPARATUS AS LIVE</p>
+      <h5>Points of isolation</h5>${lockTable(r.poi, r.box)}
+      ${set !== 'lvptw' ? `<h5>Circuit main earths are applied at</h5>${lockTable(r.cme, r.box)}` : ''}
+      <h5>${sft ? 'Test to be carried out' : 'Work to be carried out'}</h5><p class="sh-text">${esc(r.work || '')}${sft && r.test ? ` · ${esc(r.test)}` : ''}</p>
+      <h5>Additional precautions</h5>${precList(r)}
+      ${ce}${signRow(S.issue, 'Issued by')}
+      <h4>2. Receipt</h4><p class="sh-stmt">I accept responsibility for carrying out ${sft ? 'the test' : 'the work'} on the apparatus detailed on this ${DOC_TITLE[set]} in line with the site electrical safety rules. No attempt will be made by me, or by anyone under my charge, to work on any other apparatus.</p>
+      ${signRow(S.receipt, 'Received by')}`;
+  }
+  const C = r.clear || {};
+  const p2 = `<h4>3. Clearance</h4>
+    <p class="sh-stmt">Everyone under my charge has been withdrawn and warned that it is no longer ${loa ? 'permitted to carry out the work specified on this Limitation of Access' : `safe to work on the apparatus detailed on this ${DOC_TITLE[set]}`}.</p>
+    ${loa ? '' : `<p class="sh-stmt">All gear and tools ${choice(['have','have not'], C.gear)} been removed.</p>
+    <p class="sh-stmt">All additional earths have been ${choice(['removed','accounted for'], C.earths)}.</p>
+    <p class="sh-stmt">The ${sft ? 'test' : 'work'} is ${choice(['complete','incomplete'], C.work)}.</p>
+    ${sft ? `<p class="sh-stmt">Every earth removed for the test has been reapplied: <b>${C.reapplied ? 'confirmed' : '—'}</b></p>` : ''}`}
+    ${signRow(S.clear, 'Signed (recipient)')}
+    <h4>4. Cancellation</h4>
+    <p class="sh-stmt">This ${DOC_TITLE[set]} is cancelled by <b>${esc(S.cancel ? S.cancel.name : r.cancelledBy ? personName(r.cancelledBy) : '')}</b></p>
+    ${signRow(S.cancel, 'Signed')}
+    ${!loa && r.ceInformed ? `<p class="sh-ce">Control Engineer informed of the cancellation.</p>` : ''}
+    ${(r.transfers || []).length ? `<h5>Transfers</h5><ul class="sh-prec">${r.transfers.map(t => `<li>${esc(shortStampFull(t.at))}: from ${esc(personName(t.from))} to ${esc(personName(t.to))} by ${esc(personName(t.by))}</li>`).join('')}</ul>` : ''}
+    ${(r.suspensions || []).length ? `<h5>Suspensions</h5><ul class="sh-prec">${r.suspensions.map(t => `<li>${esc(shortStampFull(t.at))}: ${esc(t.action)} by ${esc(personName(t.by))}${t.reason ? ` · ${esc(t.reason)}` : ''}</li>`).join('')}</ul>` : ''}
+    ${r.xref ? `<p class="sh-ce">Cross-referenced to ${esc(r.xref)} (another working party).</p>` : ''}
+    <p class="sh-aid">First aid for electric shock: see the First aid page in Controlink.</p>`;
+  return `<div class="sheets"><article class="sheet">${head(1)}${dur}<h4>1. Issue</h4>${p1}${foot(1)}</article><article class="sheet">${head(2)}${p2}${foot(2)}</article></div>`;
+}
+const shortStampFull = s => s ? `${fmtDate(s)} ${String(s).slice(11)}` : '—';
+
+/* ---------- Actions on a safety document ---------- */
+function rulesList(items){
+  return `<ul class="checks cancel-checks">${items.map(([k, t]) => `<li><label><input type="checkbox" class="achk"><span>${esc(t)} ${k ? refTag(k) : ''}</span></label></li>`).join('')}</ul>`;
+}
+function issuePanel(r, set){
+  if(r.status !== 'Pending issue') return '';
+  const loa = set === 'loa';
+  if(!canIssue(set)) return `<div class="panel"><h3>Issue</h3><p>Prepared by ${esc(personName(r.preparedBy) || 'the AP office')}. ${loa ? 'An SAP, or an AP authorised for LOAs,' : 'An SAP'} issues this document. ${refTag(loa ? 'loaAuth' : 'issueAuth')}</p></div>`;
+  const cpId = recipientId(r), cp = cpById(cpId) || {};
+  const expired = cp.expiry && cp.expiry < today10();
+  const blocks = [];
+  if(cp.status !== 'Active' || expired) blocks.push(`${esc(cp.name || cpId)} does not hold a current authorisation in the CP register.`);
+  if(set === 'sft'){ const p = ptwsOnSameApparatus(r); if(p.length) blocks.push(`Live PTW on the same apparatus: ${p.map(d => link(d.id)).join(', ')}. Clear and cancel, or suspend, ${p.length === 1 ? 'it' : 'them'} first. ${refTag('sftPtw')}`); }
+  const hv = !loa && String(r.sys || '').includes('HV');
+  const items = loa ? [['conversant', ruleText('conversant')]] : [['dead', ruleText('dead')], ['isolated', ruleText('isolated')],
+    ...r.poi.map(id => ['caution', `Caution notice fixed at ${id}, ${lockPoint(id)}`]),
+    ...(hv ? [['earthed', ruleText('earthed')]] : []), ['screened', ruleText('screened')], ['identified', ruleText('identified')], ['conversant', ruleText('conversant')]];
+  const named = !loa ? [...new Set([...(r.equip || []).map(eqName), ...[...r.poi, ...(r.cme || [])].map(id => (DATA.keys.find(k => k.id === id) || {}).board)].filter(Boolean))] : [];
+  const missing = named.filter(n => !String(r.section || '').toLowerCase().includes(String(n).toLowerCase()));
+  const cePrec = (r.precautions || []).map(precById).filter(p => p && p.ce);
+  const receipt = [['receipt', ruleText('receipt')], ['cpOnly', ruleText('cpOnly')]];
+  return `<div class="panel action" id="issuePanel"><h3>Issue and receipt</h3>
+    <p>Issue is recorded by ${esc(ME.name)} (${esc(roleName())}). ${refTag(loa ? 'loaAuth' : 'issueAuth')}</p>
+    ${blocks.length ? `<div class="notice-warn"><b>Cannot be issued:</b><ul>${blocks.map(b => `<li>${b}</li>`).join('')}</ul></div>` : `
+    ${loa ? (r.ceRecord ? `<label class="f"><span>Control Engineer recording this LOA * ${refTag('loaCe')}</span><select id="iCe">${opts(leadPeople().map(a => [`${a.name} · ${a.role}`, a.id]), 'Select')}</select></label>` : '')
+      : `<label class="f"><span>Control Engineer's authority obtained from * ${refTag('ceAuth')}</span><select id="iCe">${opts(leadPeople().map(a => [`${a.name} · ${a.role}`, a.id]), 'Select')}</select></label>`}
+    <h4 class="subhead">Before issue</h4>${rulesList(items)}
+    ${missing.length ? `<div class="notice-warn"><b>Check the section description.</b> It does not mention: ${missing.map(esc).join(', ')}.<label class="inline-check"><input type="checkbox" class="achk"><span>I have checked the description and it is correct</span></label></div>` : ''}
+    ${cePrec.length ? `<ul class="checks cancel-checks"><li><label><input type="checkbox" class="achk"><span>Control Engineer informed, as required by: ${cePrec.map(p => esc(p.text)).join(' ')}</span></label></li></ul>` : ''}
+    <h4 class="subhead">Receipt by ${esc(cp.name || cpId)}</h4>${rulesList(receipt)}
+    <div class="sig-grid">${sigHtml('issue', loa && !IS_SAP ? 'Issuing AP' : 'Issuing SAP', ME.name)}${sigHtml('receipt', 'Recipient (CP)', cp.name)}</div>
+    <p class="errors" id="issueErr" hidden></p>
+    <button type="button" class="btn primary small" id="issueGo">Issue ${DOC_NAME[set]}</button>`}
+  </div>`;
+}
+function ptwsOnSameApparatus(sftDoc){
+  const touch = docTouch(sftDoc);
+  return [...DATA.hvptw, ...DATA.lvptw].filter(d => ['Live','Cleared'].includes(d.status) && (d.equip || []).length && (() => { const rel = relation(touch, d.equip); return rel && rel.level === 'direct'; })());
+}
+function wireIssue(r, set){
+  const go = document.getElementById('issueGo'); if(!go) return;
+  const pads = wireSigs(document.getElementById('issuePanel')), err = document.getElementById('issueErr');
+  go.addEventListener('click', () => {
+    const fail = m => { err.textContent = m; err.hidden = false; };
+    const ceSel = document.getElementById('iCe');
+    if(ceSel && !ceSel.value) return fail(set === 'loa' ? 'Select the Control Engineer recording this LOA.' : 'Select the Control Engineer who gave authority.');
+    if(![...document.querySelectorAll('#issuePanel .achk')].every(c => c.checked)) return fail('Tick every check before issue.');
+    const a = pads.issue(), b = pads.receipt();
+    if(!a) return fail('The issuer must sign.'); if(!b) return fail('The recipient must sign.');
+    const now = stamp(), cpId = recipientId(r), cp = cpById(cpId) || {name:cpId};
+    const set2 = {status:'Live', ap:ME.id, issued:now, ...(ceSel ? {ceAuth:{by:ceSel.value, at:now}} : {})};
+    const lines = set === 'loa' ? [`LOA issued by ${ME.name} to ${cp.name}; receipt signed`] : [
+      ...(ceSel ? [`Control Engineer's authority given by ${personName(ceSel.value)}`] : []),
+      `Keys ${r.keys.join(', ')} placed in ${r.box}, box locked with red box lock ${r.box}`,
+      `${DOC_NAME[set]} issued by ${ME.name} to ${cp.name}; receipt signed as green CP locks ${(r.plocks || []).join(', ')} were fitted to ${r.box}`,
+      `${r.box} returned to Cabinet 3, red box lock key stored in Cabinet 4 by ${ME.name}`];
+    if(!addEvent({op:'update', id:r.id, at:now, set:set2, sig:{issue:mySig(a), receipt:cpSig(cpId, b)}, lines})) return fail('This browser is blocking storage, so the issue could not be saved.');
+    const q = r.request && reqById(r.request); if(q){ q.status = 'Document issued'; q.log.push([now, ME.name, `${DOC_NAME[set]} ${r.id} issued to ${cp.name}`]); saveState(); }
+    location.href = recUrl(r.id) + '&issued=1';
+  });
+}
+function suspendPanel(r, set){
+  if(!['hvptw','lvptw'].includes(set) || !['Live','Suspended'].includes(r.status) || !IS_SAP) return '';
+  const sus = r.status === 'Suspended';
+  return `<div class="panel action" id="susPanel"><h3>${sus ? 'Reinstate' : 'Suspend'} this permit</h3><p>${sus ? 'The work is resumed under this permit.' : 'Work stops while the permit stays in force and its locks stay on the box.'} ${refTag('suspend')}</p>
+    <label class="f" style="margin-top:10px"><span>Reason *</span><textarea id="susWhy" rows="2" maxlength="300"></textarea></label>
+    ${sigHtml('sus', 'SAP', ME.name)}<p class="errors" id="susErr" hidden></p>
+    <button type="button" class="btn ghost small" id="susGo">${sus ? 'Reinstate' : 'Suspend'}</button></div>`;
+}
+function wireSuspend(r){
+  const go = document.getElementById('susGo'); if(!go) return;
+  const pads = wireSigs(document.getElementById('susPanel')), err = document.getElementById('susErr');
+  go.addEventListener('click', () => {
+    const why = document.getElementById('susWhy').value.trim(), img = pads.sus();
+    if(!why || !img){ err.textContent = 'Enter the reason and sign.'; err.hidden = false; return; }
+    const now = stamp(), sus = r.status === 'Suspended', action = sus ? 'Reinstated' : 'Suspended';
+    addEvent({op:'update', id:r.id, at:now, set:{status: sus ? 'Live' : 'Suspended', suspensions:[...(r.suspensions || []), {at:now, by:ME.id, action, reason:why, img}]}, lines:[`${action} by ${ME.name}: ${why}`]});
+    location.replace(recUrl(r.id));
+  });
+}
+function transferPanel(r, set){
+  if(r.status !== 'Live' || !canIssue(set)) return '';
+  const cur = recipientId(r), loa = set === 'loa';
+  const list = DATA.cp.filter(c => c.status === 'Active' && c.id !== cur && (loa || cpLockBoxes(c.id).length === 0));
+  return `<div class="panel action" id="trPanel"><h3>Transfer to another CP</h3><p>Use when the person in charge of the work changes. ${refTag('transfer')}</p>
+    <details><summary class="btn ghost small">Start transfer</summary>
+    <label class="f" style="margin-top:12px"><span>Incoming CP *</span><select id="trTo">${opts(list.map(c => [`${c.name} · green lock ${c.id}`, c.id]), 'Choose the CP')}</select></label>
+    ${rulesList([['', 'The incoming CP has been taken through the document, the safe working area and the precautions'], ...(loa ? [] : [['', `The outgoing CP's green lock ${cur} has been removed from ${r.box} and the incoming CP's lock fitted`]])])}
+    <div class="sig-grid three">${sigHtml('trSap', 'SAP', ME.name)}${sigHtml('trOut', 'Outgoing CP', personName(cur))}${sigHtml('trIn', 'Incoming CP', '')}</div>
+    <p class="errors" id="trErr" hidden></p><button type="button" class="btn primary small" id="trGo">Record transfer</button></details></div>`;
+}
+function wireTransfer(r, set){
+  const go = document.getElementById('trGo'); if(!go) return;
+  const panel = document.getElementById('trPanel'), pads = wireSigs(panel), err = document.getElementById('trErr');
+  const inWho = panel.querySelector('[data-sig="trIn"] .sig-who');
+  document.getElementById('trTo').addEventListener('change', e => { inWho.textContent = personName(e.target.value); });
+  go.addEventListener('click', () => {
+    const to = document.getElementById('trTo').value, fail = m => { err.textContent = m; err.hidden = false; };
+    if(!to) return fail('Choose the incoming CP.');
+    if(![...panel.querySelectorAll('.achk')].every(c => c.checked)) return fail('Tick every check.');
+    const a = pads.trSap(), b = pads.trOut(), c = pads.trIn();
+    if(!a || !b || !c) return fail('All three people must sign.');
+    const now = stamp(), from = recipientId(r), loa = set === 'loa';
+    const upd = loa ? {holder:to} : {cp:to, plocks:(r.plocks || []).map(x => x === from ? to : x).concat((r.plocks || []).includes(from) ? [] : [to])};
+    upd.transfers = [...(r.transfers || []), {at:now, by:ME.id, from, to}];
+    addEvent({op:'update', id:r.id, at:now, set:upd, sig:{['transfer' + ((r.transfers || []).length + 1)]:mySig(a)}, lines:[`Transferred from ${personName(from)} to ${personName(to)} by ${ME.name}${loa ? '' : `; green lock ${from} replaced by ${to} on ${r.box}`}`]});
+    location.replace(recUrl(r.id));
+  });
+}
+function clearPanel(r, set){
+  if(!['Live','Suspended'].includes(r.status) || !STAFF) return '';
+  const loa = set === 'loa', sft = set === 'sft', cp = recipientId(r);
+  const radio = (name, a, b) => `<div class="radios" role="radiogroup"><label><input type="radio" name="${name}" value="${a}"><span>${a}</span></label><label><input type="radio" name="${name}" value="${b}"><span>${b}</span></label></div>`;
+  return `<div class="panel action" id="clPanel"><h3>Clearance</h3><p>Signed by the recipient when the work stops. ${loa ? '' : refTag('clearance')}</p>
+    <details><summary class="btn ghost small">Record clearance</summary>
+    ${rulesList([['', `Everyone under my charge has been withdrawn and warned that it is no longer ${loa ? 'permitted to carry out the work' : 'safe to work on the apparatus'}`]])}
+    ${loa ? '' : `<div class="f"><span>All gear and tools ... been removed *</span>${radio('clGear','have','have not')}</div>
+      <div class="f"><span>All additional earths have been ... *</span>${radio('clEarth','removed','accounted for')}</div>
+      <div class="f"><span>The ${sft ? 'test' : 'work'} is ... *</span>${radio('clWork','complete','incomplete')}</div>`}
+    ${sft ? rulesList([['', 'Every earth removed for the test has been reapplied']]) : ''}
+    ${sigHtml('clear', 'Recipient (CP)', personName(cp))}
+    <p class="errors" id="clErr" hidden></p><button type="button" class="btn primary small" id="clGo">Record clearance</button></details></div>`;
+}
+function wireClear(r, set){
+  const go = document.getElementById('clGo'); if(!go) return;
+  const panel = document.getElementById('clPanel'), pads = wireSigs(panel), err = document.getElementById('clErr');
+  go.addEventListener('click', () => {
+    const fail = m => { err.textContent = m; err.hidden = false; }, val = n => (panel.querySelector(`input[name="${n}"]:checked`) || {}).value;
+    if(![...panel.querySelectorAll('.achk')].every(c => c.checked)) return fail('Tick every confirmation.');
+    const loa = set === 'loa', C = loa ? {} : {gear:val('clGear'), earths:val('clEarth'), work:val('clWork'), reapplied:set === 'sft'};
+    if(!loa && (!C.gear || !C.earths || !C.work)) return fail('Choose one option on each line.');
+    const img = pads.clear(); if(!img) return fail('The recipient must sign.');
+    const now = stamp(), cp = recipientId(r);
+    addEvent({op:'update', id:r.id, at:now, set:{status:'Cleared', clear:C, clearedAt:now}, sig:{clear:cpSig(cp, img)}, lines:[`Clearance signed by ${personName(cp)}${loa ? '' : `: gear and tools ${C.gear} been removed; additional earths ${C.earths}; ${set === 'sft' ? 'test' : 'work'} ${C.work}`}`]});
+    location.replace(recUrl(r.id));
+  });
+}
+function cancelPanel(r, set){
+  if(!['Cleared','Pending issue'].includes(r.status)) return '';
+  const loa = set === 'loa';
+  if(!canIssue(set)) return r.status === 'Cleared' ? `<div class="panel"><h3>Cancellation</h3><p>Cleared. ${loa ? 'An SAP, or an AP authorised for LOAs,' : 'An SAP'} now cancels it. ${refTag(loa ? 'loaAuth' : 'issueAuth')}</p></div>` : '';
+  const b = r.box && DATA.info.find(x => x.id === r.box);
+  const checks = loa ? [['', 'Barriers and signs removed and the area returned to normal']]
+    : r.status === 'Pending issue' ? [['', 'The document was never issued to a CP'], ['', 'Every isolation key drawn for it is back on its numbered hook']]
+    : [['', `Every green CP lock removed from ${r.box} by its holder (${(r.plocks || []).join(', ') || 'none'})`], ['', `Red box lock key taken from Cabinet 4, ${r.box} unlocked and all isolation keys counted (${(r.keys || []).length})`], ['', `Every isolation key back on its numbered hook, and ${r.box} with its red lock and key back in bay ${b ? b.bay : ''}`]];
+  const ce = !loa && r.status === 'Cleared' ? [['ceAuth', 'Control Engineer informed of the cancellation']] : loa && r.ceRecord ? [['loaCe', 'Control Engineer has recorded the cancellation']] : [];
+  return `<div class="panel action" id="caPanel"><h3>${r.status === 'Pending issue' ? 'Withdraw this prepared document' : 'Cancellation'}</h3><p>Recorded by ${esc(ME.name)}. ${refTag(loa ? 'loaAuth' : 'issueAuth')}</p>
+    <details><summary class="btn ghost small">${r.status === 'Pending issue' ? 'Withdraw' : 'Cancel document'}</summary>
+    ${rulesList([...checks, ...ce])}${sigHtml('cancel', loa && !IS_SAP ? 'AP' : 'SAP', ME.name)}
+    <p class="errors" id="caErr" hidden></p><button type="button" class="btn primary small" id="caGo">Record cancellation</button></details></div>`;
+}
+function wireCancel(r, set){
+  const go = document.getElementById('caGo'); if(!go) return;
+  const panel = document.getElementById('caPanel'), pads = wireSigs(panel), err = document.getElementById('caErr');
+  go.addEventListener('click', () => {
+    const fail = m => { err.textContent = m; err.hidden = false; };
+    if(![...panel.querySelectorAll('.achk')].every(c => c.checked)) return fail('Tick every check.');
+    const img = pads.cancel(); if(!img) return fail('Sign to record the cancellation.');
+    const now = stamp(), live = r.status === 'Cleared' && r.box;
+    const lines = live ? [`Green CP locks ${(r.plocks || []).join(', ') || 'none'} removed from ${r.box}`, `Red box lock key taken from Cabinet 4 and ${r.box} unlocked by ${ME.name}; keys ${(r.keys || []).join(', ')} counted and returned to their hooks`, `${r.id} cancelled by ${ME.name}. ${r.box} returned to its bay${set !== 'loa' ? '. Control Engineer informed' : ''}`] : [`${r.id} ${r.status === 'Pending issue' ? 'withdrawn' : 'cancelled'} by ${ME.name}`];
+    if(!addEvent({op:'update', id:r.id, at:now, set:{status:'Cancelled', cancelledBy:ME.id, cancelledAt:now, ceInformed:set !== 'loa' && r.status === 'Cleared'}, sig:{cancel:mySig(img)}, lines})) return fail('This browser is blocking storage, so the cancellation could not be saved.');
+    location.href = recUrl(r.id) + '&cancelled=1';
+  });
+}
+function docActions(r, set){ return issuePanel(r, set) + clearPanel(r, set) + cancelPanel(r, set) + suspendPanel(r, set) + transferPanel(r, set); }
+function wireDocActions(r, set){ wireIssue(r, set); wireClear(r, set); wireCancel(r, set); wireSuspend(r); wireTransfer(r, set); }
+const printLink = id => `<a class="btn ghost small" href="${U('print.html')}?id=${encodeURIComponent(id)}" target="_blank" rel="noopener">Print A4</a>`;
+
+/* ---------- Isolation and energisation requests ---------- */
+const OPK = {IR:{name:'Isolation request', plural:'Isolation requests', file:'isolation-requests.html', page:'irlist', type:'IR'}, ER:{name:'Energisation request', plural:'Energisation requests', file:'energisation-requests.html', page:'erlist', type:'POR'}};
+const OP_STATUSES = ['New','Under review','Information required','Recommended','Approved','Declined','Completed','Withdrawn'];
+const OP_OPEN = ['New','Under review','Information required','Recommended'];
+const ER_DECL = ['The installation is complete and has been inspected','Testing is complete and the results are available','Everyone working on the equipment has been withdrawn and told it is to be energised','Labels and danger notices are in place'];
+function seedOps(){
+  const d = (days, h, m = 0) => { const x = new Date(); x.setDate(x.getDate() + days); x.setHours(h, m, 0, 0); return stamp(x); };
+  return [
+    {id:'IR-2026-0003', kind:'IR', status:'New', company:'Commissioning team', by:'Requester 4', contact:'+00 000 000 000', equip:['UPM-C5-3'], activity:'Isolate Colo 5 Cell 3 UPM for cable pulling to XFM01', proposal:'UPM VCB open, racked out and earthed', effect:'Colo 5 Cell 3 XFM01 out of service', rams:'MOP-CT-041', from:d(1,8), until:d(1,16), notes:'Example record.', created:d(0,7), sigs:{}, log:[[d(0,7), 'Commissioning team', 'Request submitted (example)']]},
+    {id:'ER-2026-0004', kind:'ER', status:'Recommended', company:'Commissioning team', by:'Requester 4', contact:'+00 000 000 000', equip:['XFM01-C4-2'], activity:'Energise Colo 4 Cell 2 XFM01 for load-bank testing', certs:'TC-4471, TC-4472', decl:ER_DECL.map(() => true), from:d(1,10), until:d(1,12), notes:'Example record.', created:d(0,6), sigs:{}, review:{by:'AP02', at:d(0,7), comment:'Test results seen. No safety documents on the equipment.'}, log:[[d(0,6), 'Commissioning team', 'Request submitted (example)'], [d(0,7), 'AP02 (placeholder)', 'Review complete. Recommended for approval (example)']]}
+  ];
+}
+const opById = id => (STATE.opRequests || []).find(o => o.id === id);
+const opUrl = id => U(`op-request.html?id=${encodeURIComponent(id)}`);
+const liveDocsOn = equip => allDocs().filter(d => ['Live','Suspended','Cleared','Pending issue'].includes(d.status)).map(d => ({d, rel:relation(docTouch(d), equip)})).filter(x => x.rel && x.rel.level === 'direct');
+
+function opListPage(kind){
+  const K = OPK[kind], rows = (STATE.opRequests || []).filter(o => o.kind === kind);
+  const hero = pageHero(crumbs(`<span>${K.plural}</span>`), 'Requests', K.plural, kind === 'IR' ? 'Requests to isolate equipment for commissioning or other activities. Raised by the requester, reviewed by the AP office and approved by the Lead SAP or Control Engineer.' : 'Requests to energise equipment. Raised by the requester, reviewed by the AP office and approved by the Lead SAP or Control Engineer.',
+    `<div class="cta" style="margin-top:22px"><a class="btn primary" href="${U('op-request-new.html')}?kind=${kind}">New ${K.name.toLowerCase()}</a></div>`);
+  const n = s => rows.filter(r => r.status === s).length;
+  const main = `<section class="block"><div class="wrap">
+    <div class="toolbar slim"><label class="search">${I.search}<input id="q" type="search" placeholder="Search reference, equipment or company" aria-label="Search"></label></div>
+    <div class="filters" role="group" aria-label="Filter by status">${['All', ...OP_STATUSES].map((s,i) => `<button type="button" data-f="${s}" aria-pressed="${i===0}">${s} <small>${s === 'All' ? rows.length : n(s)}</small></button>`).join('')}</div>
+    <div class="count" id="count"></div>
+    <div class="tablebox compact"><table><thead><tr><th>Reference</th><th>Status</th><th>Equipment</th><th>Activity</th><th>Company</th><th>From</th><th><span style="position:absolute;left:-9999px">Open</span></th></tr></thead><tbody id="rows"></tbody></table></div>
+  </div></section>`;
+  shell(K.page, hero, main);
+  let q = '', f = 'All'; const tb = document.getElementById('rows');
+  const draw = () => {
+    const ql = q.toLowerCase(), shown = rows.filter(r => (f === 'All' || r.status === f) && (!ql || `${r.id} ${r.company} ${r.activity} ${r.equip.map(eqName).join(' ')}`.toLowerCase().includes(ql)));
+    document.getElementById('count').textContent = `${shown.length} of ${rows.length} requests`;
+    tb.innerHTML = shown.length ? shown.map(r => `<tr data-id="${esc(r.id)}" tabindex="0"><td data-label="Reference"><a class="mono" href="${opUrl(r.id)}">${esc(r.id)}</a></td><td data-label="Status">${chip(r.status)}</td><td data-label="Equipment">${esc(r.equip.map(eqName).join(', '))}</td><td data-label="Activity">${esc(r.activity)}</td><td data-label="Company">${esc(r.company)}</td><td data-label="From">${esc(shortStampFull(r.from))}</td><td class="go"><span>Open</span></td></tr>`).join('') : '<tr><td class="empty" colspan="7">No requests match.</td></tr>';
+  };
+  tb.addEventListener('click', e => { const tr = e.target.closest('tr[data-id]'); if(tr && !e.target.closest('a')) location.href = opUrl(tr.dataset.id); });
+  document.getElementById('q').addEventListener('input', e => { q = e.target.value; draw(); });
+  document.querySelectorAll('.filters button').forEach(b => b.addEventListener('click', () => { f = b.dataset.f; document.querySelectorAll('.filters button').forEach(x => x.setAttribute('aria-pressed', String(x === b))); draw(); }));
+  draw();
+}
+function opNewPage(){
+  const kind = (new URLSearchParams(location.search).get('kind') || 'IR').toUpperCase() === 'ER' ? 'ER' : 'IR', K = OPK[kind];
+  const hero = pageHero(crumbs(`<a href="${U(K.file)}">${K.plural}</a>`, '<span>New</span>'), 'Request', `New ${K.name.toLowerCase()}`, 'The AP office reviews the request and the Lead SAP or Control Engineer approves it. Submitting it does not permit any switching or work.');
+  const main = `<section class="block"><div class="wrap"><form class="docform" id="oform" novalidate>
+    <div class="fgroup"><h3>Who</h3><div class="fgrid">
+      <label class="f"><span>Company *</span><select id="o-company"${ROLE === 'requester' ? ' disabled' : ''}>${opts(CONTRACTORS, 'Choose the company')}</select></label>
+      <label class="f"><span>Requested by *</span><input id="o-by" type="text" maxlength="80" value="${esc(ROLE === 'requester' ? ME.name : '')}"></label>
+      <label class="f"><span>Phone or email *</span><input id="o-contact" type="text" maxlength="100"></label>
+    </div></div>
+    <div class="fgroup"><h3>${kind === 'IR' ? 'Isolation' : 'Energisation'}</h3><div class="fgrid">
+      <div class="f wide"><span>Equipment to be ${kind === 'IR' ? 'isolated' : 'energised'} * <small>Choose from the list so the programme and document checks can match it.</small></span>
+        <div class="addrow"><select id="o-eq">${eqOptions()}</select><button type="button" class="btn ghost small" id="o-add">Add</button></div><ul class="picked" id="o-list"></ul></div>
+      <label class="f wide"><span>${kind === 'IR' ? 'Activity the isolation is for' : 'Reason for energisation'} *</span><textarea id="o-act" rows="2" maxlength="400"></textarea></label>
+      ${kind === 'IR' ? `<label class="f wide"><span>Proposed isolation <small>Optional. The SAP decides the points of isolation.</small></span><textarea id="o-prop" rows="2" maxlength="400"></textarea></label>
+      <label class="f wide"><span>Plant or supplies affected *</span><textarea id="o-effect" rows="2" maxlength="400"></textarea></label>` :
+      `<label class="f wide"><span>Test certificate references *</span><input id="o-certs" type="text" maxlength="200"></label>
+      <div class="f wide"><span>Requester's declarations *</span><ul class="checks cancel-checks">${ER_DECL.map(t => `<li><label><input type="checkbox" class="odecl"><span>${esc(t)}</span></label></li>`).join('')}</ul></div>`}
+      <label class="f"><span>MOP or RAMS reference</span><input id="o-rams" type="text" maxlength="60"></label>
+    </div></div>
+    <div class="fgroup"><h3>When</h3><div class="fgrid">
+      <label class="f"><span>Required from *</span><input id="o-from" type="datetime-local"></label>
+      <label class="f"><span>Required until *</span><input id="o-until" type="datetime-local"></label>
+      <label class="f wide"><span>Notes</span><textarea id="o-notes" rows="2" maxlength="400"></textarea></label>
+    </div></div>
+    <div class="fgroup"><h3>Signature</h3>${sigHtml('request', 'Requester', ME.name)}</div>
+    <div class="errors" id="errors" role="alert" hidden></div>
+    <div class="formfoot"><button type="submit" class="btn primary">Submit ${K.name.toLowerCase()} ${I.arrow}</button><a class="btn ghost" href="${U(K.file)}">Cancel</a></div>
+  </form></div></section>`;
+  shell(`opnew${kind}`, hero, main);
+  const $ = id => document.getElementById(id), equip = [];
+  if(ROLE === 'requester') $('o-company').value = MY_COMPANY;
+  eqPicker('o-eq', 'o-add', 'o-list', equip);
+  const pads = wireSigs($('oform'));
+  $('oform').addEventListener('submit', e => {
+    e.preventDefault();
+    const err = [], need = (id, m) => { if(!$(id).value.trim()) err.push(m); };
+    need('o-company', 'Choose the company.'); need('o-by', 'Enter who is requesting.'); need('o-contact', 'Enter a phone number or email.'); need('o-act', kind === 'IR' ? 'Describe the activity.' : 'Give the reason.');
+    if(kind === 'IR') need('o-effect', 'Describe the plant or supplies affected.');
+    if(kind === 'ER'){ need('o-certs', 'Enter the test certificate references.'); if(![...document.querySelectorAll('.odecl')].every(c => c.checked)) err.push('Confirm every declaration.'); }
+    if(!equip.length) err.push('Add at least one item of equipment.');
+    const from = fromInput($('o-from').value), until = fromInput($('o-until').value);
+    if(!from || !until) err.push('Enter the times.'); else if(expiryMillis(until) <= expiryMillis(from)) err.push('The finish must be after the start.');
+    const img = pads.request(); if(!img) err.push('Sign the request.');
+    const box = $('errors');
+    if(err.length){ box.innerHTML = `<b>Before submitting:</b><ul>${err.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`; box.hidden = false; box.scrollIntoView({behavior:'smooth', block:'center'}); return; }
+    const yr = new Date().getFullYear(), max = STATE.opRequests.map(o => +o.id.split('-')[2] || 0).reduce((a, b) => Math.max(a, b), 0);
+    const id = `${kind}-${yr}-${String(max + 1).padStart(4, '0')}`, now = stamp(), company = $('o-company').value;
+    STATE.opRequests.unshift({id, kind, status:'New', company, by:$('o-by').value.trim(), contact:$('o-contact').value.trim(), equip:[...equip], activity:$('o-act').value.trim(),
+      ...(kind === 'IR' ? {proposal:$('o-prop').value.trim(), effect:$('o-effect').value.trim()} : {certs:$('o-certs').value.trim(), decl:ER_DECL.map(() => true)}),
+      rams:$('o-rams').value.trim(), from, until, notes:$('o-notes').value.trim(), created:now, sigs:{request:mySig(img)}, log:[[now, ME.name, 'Request submitted']]});
+    if(!saveState()){ box.innerHTML = '<b>Could not save.</b> This browser is blocking storage.'; box.hidden = false; return; }
+    location.href = opUrl(id) + '&created=1';
+  });
+}
+function opSheet(o){
+  const K = OPK[o.kind], S = o.sigs || {};
+  return `<div class="sheets"><article class="sheet"><header class="sh-head"><div><b>${K.name}</b><small>Controlink by Powertec</small></div><div class="sh-no"><small>No.</small><b>${esc(o.id)}</b></div></header>
+    <div class="sh-dur"><span>Required</span><b>${esc(shortStampFull(o.from))}</b><span>to</span><b>${esc(shortStampFull(o.until))}</b></div>
+    <h4>1. Request</h4><div class="sh-line"><small>Company</small><b>${esc(o.company)}</b><small>Requested by</small><b>${esc(o.by)}</b></div>
+    <h5>Equipment</h5><p class="sh-text">${esc(o.equip.map(eqName).join(', '))}</p>
+    <h5>${o.kind === 'IR' ? 'Activity the isolation is for' : 'Reason for energisation'}</h5><p class="sh-text">${esc(o.activity)}</p>
+    ${o.kind === 'IR' ? `<h5>Proposed isolation</h5><p class="sh-text">${esc(o.proposal || '—')}</p><h5>Plant or supplies affected</h5><p class="sh-text">${esc(o.effect || '—')}</p>`
+      : `<h5>Test certificates</h5><p class="sh-text">${esc(o.certs || '—')}</p><h5>Declarations</h5><ul class="sh-prec">${ER_DECL.map((t, i) => `<li>${esc(t)}: <b>${(o.decl || [])[i] ? 'confirmed' : '—'}</b></li>`).join('')}</ul>`}
+    <h5>MOP or RAMS</h5><p class="sh-text">${esc(o.rams || '—')}</p>
+    ${signRow(S.request, 'Requester')}
+    <h4>2. AP office review</h4><p class="sh-text">${o.review ? `${esc(personName(o.review.by))}: ${esc(o.review.comment || 'Review complete')}` : '—'}</p>${signRow(S.review, 'Reviewed by')}
+    <h4>3. Approval</h4><p class="sh-text">${o.approval ? `${esc(o.approval.decision)} by ${esc(personName(o.approval.by))}${o.approval.comment ? `: ${esc(o.approval.comment)}` : ''}` : '—'}</p>${signRow(S.approve, 'Lead SAP / Control Engineer')}
+    <h4>4. ${o.kind === 'IR' ? 'Isolation carried out' : 'Energisation carried out'}</h4><p class="sh-text">${o.completion ? esc(o.completion.notes || 'Recorded') : '—'}</p>${signRow(S.complete, 'SAP')}
+    <footer class="sh-foot"><span>${esc(o.id)} · ${K.name}</span><span>Page 1 of 1</span></footer></article></div>`;
+}
+function opRecPage(){
+  const qs = new URLSearchParams(location.search), o = opById(qs.get('id'));
+  if(!o){ shell('', pageHero(crumbs(), 'Request', 'Request not found', 'Open the register and select a request.'), ''); return; }
+  const K = OPK[o.kind], mine = ROLE === 'requester' && o.company === MY_COMPANY;
+  const from = expiryMillis(o.from), to = expiryMillis(o.until), chk = conflictCheck(makeTouch(o.equip), from, to), docs = liveDocsOn(o.equip);
+  const erBlock = o.kind === 'ER' && docs.length;
+  const progPanel = `<div class="panel"><h3>Programme and document check</h3>
+    ${chk.unpublished.length ? `<p class="notice-warn">No programme published for ${chk.unpublished.map(d => esc(dayLabel(d))).join(', ')}.</p>` : ''}
+    ${chk.items.length ? `<ul class="conflicts">${chk.items.filter(i => i.a.ref !== o.id).map(i => `<li class="${isHard(i.rel) ? 'hard' : 'soft'}"><b>${esc(i.a.title)}</b><span>${esc(REL_TEXT[i.rel.level])}: ${esc(relDetail(i.rel))}</span></li>`).join('')}</ul>` : '<p>No programme item recorded on this equipment for this time.</p>'}
+    ${docs.length ? `<h4 class="subhead">Safety documents on this equipment</h4><ul class="conflicts">${docs.map(x => `<li class="${o.kind === 'ER' ? 'hard' : 'soft'}"><b>${link(x.d.id)} · ${esc(x.d.status)}</b></li>`).join('')}</ul>${o.kind === 'ER' ? '<p class="notice-warn">Energisation cannot be approved while a safety document on this equipment is in force.</p>' : ''}` : '<p>No safety document in force on this equipment.</p>'}</div>`;
+  let act = '';
+  if(STAFF && o.status === 'New') act = `<div class="panel action"><h3>AP office</h3><p>Start the review as ${esc(ME.name)}.</p><button type="button" class="btn primary small" id="oStart">Start review</button></div>`;
+  if(STAFF && o.status === 'Under review'){
+    const checks = o.kind === 'IR' ? ['The equipment is correctly identified', 'The programme check has been reviewed', 'Safety documents on the equipment have been reviewed', 'The isolation can be made with the dedicated locks shown on the drawings']
+      : ['The equipment is correctly identified', 'The programme check has been reviewed', 'The requester\'s declarations and test certificates have been checked', 'No safety document on the equipment is in force'];
+    act = `<div class="panel action" id="oRev"><h3>Review</h3>${rulesList(checks.map(t => ['', t]))}
+      <label class="f"><span>Comment <small>Required unless recommending</small></span><textarea id="oNote" rows="2" maxlength="400"></textarea></label>
+      ${sigHtml('review', 'Reviewed by', ME.name)}<p class="errors" id="oErr" hidden></p>
+      <div class="decision"><button type="button" class="btn primary small" data-od="Recommended"${erBlock ? ' disabled' : ''}>Recommend for approval</button><button type="button" class="btn ghost small" data-od="Information required">Request information</button><button type="button" class="btn ghost small" data-od="Declined">Decline</button></div></div>`;
+  }
+  if(o.status === 'Recommended') act = IS_LEAD ? `<div class="panel action" id="oApp"><h3>Approval</h3><p>Approving adds this request to the draft programme for ${esc(dayLabel(o.from.slice(0, 10)))}.</p>
+      <label class="f"><span>Comment</span><textarea id="oNote" rows="2" maxlength="400"></textarea></label>${sigHtml('approve', 'Lead SAP / Control Engineer', ME.name)}<p class="errors" id="oErr" hidden></p>
+      <div class="decision"><button type="button" class="btn primary small" data-oa="Approved"${erBlock ? ' disabled' : ''}>Approve</button><button type="button" class="btn ghost small" data-oa="Declined">Decline</button></div></div>`
+    : `<div class="panel"><h3>Approval</h3><p>Waiting for the Lead SAP or Control Engineer.</p></div>`;
+  if(o.status === 'Approved') act = IS_SAP ? `<div class="panel action" id="oDone"><h3>${o.kind === 'IR' ? 'Isolation carried out' : 'Energisation carried out'}</h3>
+      ${o.kind === 'ER' && erBlock ? '<p class="notice-warn">A safety document on this equipment is now in force. It must be cancelled first.</p>' : ''}
+      <label class="f"><span>Record *</span><textarea id="oNote" rows="2" maxlength="400" placeholder="${o.kind === 'IR' ? 'Points of isolation and safety document reference' : 'Switching carried out'}"></textarea></label>${sigHtml('complete', 'SAP', ME.name)}<p class="errors" id="oErr" hidden></p>
+      <button type="button" class="btn primary small" id="oComplete"${o.kind === 'ER' && erBlock ? ' disabled' : ''}>Record as carried out</button></div>` : `<div class="panel"><h3>Approved</h3><p>An SAP records when it has been carried out.</p></div>`;
+  if(mine && o.status === 'Information required') act += `<div class="panel action"><h3>Reply to the AP office</h3><label class="f"><span>Your reply *</span><textarea id="oReply" rows="3" maxlength="400"></textarea></label><p class="errors" id="oErr2" hidden></p><button type="button" class="btn primary small" id="oSend" style="margin-top:10px">Send reply</button></div>`;
+  if((mine || STAFF) && OP_OPEN.includes(o.status)) act += `<div class="panel"><button type="button" class="btn ghost small" id="oWithdraw">Withdraw request</button></div>`;
+  const hero = `<section class="hero"><span class="orb" aria-hidden="true"></span><div class="wrap">
+    <nav class="crumbs"><a href="${U('index.html')}">Home</a><span>/</span><a href="${U(K.file)}">${K.plural}</a><span>/</span><span>${esc(o.id)}</span></nav>
+    <div class="rec-head"><div><div class="rec-id">${esc(o.id)}</div><h1 style="font-size:clamp(26px,4vw,40px)">${esc(o.activity)}</h1></div>${chip(o.status)}</div>
+    ${qs.get('created') ? `<p class="saved">${esc(o.id)} submitted to the AP office.</p>` : ''}</div></section>`;
+  const main = `<section class="block"><div class="wrap"><div class="rec-grid"><div><div class="doc-tools">${printLink(o.id)}</div>${opSheet(o)}</div>
+    <aside class="side">${act}${progPanel}<div class="panel"><h3>Activity log</h3><ol class="log">${o.log.map(([t, w, m]) => `<li><time>${esc(shortStamp(t))}</time><span><b>${esc(w)}</b> · ${esc(m)}</span></li>`).join('')}</ol></div></aside></div>
+    <a class="back" href="${U(K.file)}">← Back to ${K.plural.toLowerCase()}</a></div></section>`;
+  shell(K.page, hero, main);
+  const $ = id => document.getElementById(id), rerun = () => location.replace(opUrl(o.id)), pads = wireSigs();
+  const fail = m => { const e = $('oErr'); e.textContent = m; e.hidden = false; };
+  const save = () => { if(saveState()) rerun(); else fail('This browser is blocking storage.'); };
+  if($('oStart')) $('oStart').addEventListener('click', () => { o.status = 'Under review'; o.log.push([stamp(), ME.name, 'Review started']); save(); });
+  document.querySelectorAll('[data-od]').forEach(b => b.addEventListener('click', () => {
+    const d = b.dataset.od, note = $('oNote').value.trim();
+    if(d === 'Recommended' && ![...$('oRev').querySelectorAll('.achk')].every(c => c.checked)) return fail('Tick every check.');
+    if(d !== 'Recommended' && !note) return fail('Add a comment for the requester.');
+    const img = pads.review(); if(!img) return fail('Sign the review.');
+    o.status = d; o.review = {by:ME.id, at:stamp(), comment:note}; o.sigs.review = mySig(img); o.log.push([stamp(), ME.name, d === 'Recommended' ? `Review complete. Recommended for approval${note ? `: ${note}` : ''}` : `${d}: ${note}`]); save();
+  }));
+  document.querySelectorAll('[data-oa]').forEach(b => b.addEventListener('click', () => {
+    const d = b.dataset.oa, note = $('oNote').value.trim();
+    if(d === 'Declined' && !note) return fail('Give the reason for declining.');
+    const img = pads.approve(); if(!img) return fail('Sign the decision.');
+    const now = stamp();
+    o.status = d; o.approval = {by:ME.id, at:now, decision:d, comment:note}; o.sigs.approve = mySig(img);
+    if(d === 'Approved'){
+      const day = o.from.slice(0, 10);
+      if(!STATE.programmes[day]) STATE.programmes[day] = {draft:[], published:[], rev:0, by:'', at:'', log:[]};
+      const p = STATE.programmes[day], all = [...p.draft, ...p.published], max = all.map(a => +String(a.id).split('-')[1] || 0).reduce((a, b) => Math.max(a, b), 0);
+      const a = {id:`ACT-${String(max + 1).padStart(3, '0')}`, ref:o.id, type:OPK[o.kind].type, status:'Planned', reqBy:o.company, title:o.activity, equip:[...o.equip], at:o.from, clearBy:o.kind === 'ER' ? o.from : '', until:o.until, owner:ME.name, notes:`Added on approval of ${o.id}`};
+      p.draft.push(a); o.actId = a.id;
+      o.log.push([now, ME.name, `Approved${note ? `: ${note}` : ''}. Added to the draft programme for ${dayLabel(day)}; publish the programme to show it to everyone`]);
+    } else o.log.push([now, ME.name, `Declined: ${note}`]);
+    save();
+  }));
+  if($('oComplete')) $('oComplete').addEventListener('click', () => {
+    const note = $('oNote').value.trim(), img = pads.complete();
+    if(!note || !img) return fail('Enter the record and sign.');
+    const now = stamp(); o.status = 'Completed'; o.completion = {by:ME.id, at:now, notes:note}; o.sigs.complete = mySig(img);
+    Object.values(STATE.programmes).forEach(p => [...p.draft, ...p.published].forEach(a => { if(a.ref === o.id) a.status = 'Complete'; }));
+    o.log.push([now, ME.name, `${o.kind === 'IR' ? 'Isolation' : 'Energisation'} carried out: ${note}`]); save();
+  });
+  if($('oSend')) $('oSend').addEventListener('click', () => { const v = $('oReply').value.trim(); if(!v){ const e = $('oErr2'); e.textContent = 'Enter your reply.'; e.hidden = false; return; } o.status = 'New'; o.log.push([stamp(), ME.name, `Information provided: ${v}`]); saveState(); rerun(); });
+  if($('oWithdraw')) $('oWithdraw').addEventListener('click', () => { o.status = 'Withdrawn'; o.log.push([stamp(), ME.name, 'Request withdrawn']); saveState(); rerun(); });
+}
+
+/* ---------- Print (A4) ---------- */
+function printPage(){
+  const id = new URLSearchParams(location.search).get('id') || '', hit = find(id), o = opById(id);
+  const sheet = hit && DOC_SETS.includes(hit.set) ? docSheet(hit.r, hit.set) : o ? opSheet(o) : '<p>Record not found.</p>';
+  document.title = `${id} · Controlink by Powertec`;
+  document.body.className = 'print-view';
+  document.body.innerHTML = `<div class="print-bar no-print"><button type="button" class="btn primary small" id="doPrint">Print</button><a class="btn ghost small" href="${hit ? recUrl(id) : o ? opUrl(id) : U('index.html')}">Back to the record</a><span>A4, portrait. Turn on background graphics if signatures do not show.</span></div>${sheet}`;
+  document.getElementById('doPrint').addEventListener('click', () => window.print());
+}
+
+/* ---------- Additional precautions register ---------- */
+function precautionsPage(){
+  const hero = pageHero(crumbs('<span>Additional precautions</span>'), 'Register', 'Additional precautions', 'The list offered on every safety document. An SAP can add a precaution that is not listed, and it is then offered on future documents.');
+  const list = STATE.precautions;
+  const main = `<section class="block"><div class="wrap">
+    ${IS_SAP ? `<form class="fgroup" id="pform" novalidate><h3>Add a precaution</h3><div class="fgrid">
+      <label class="f wide"><span>Precaution *</span><textarea id="p-text" rows="2" maxlength="300"></textarea></label>
+      <label class="f"><span>Site rule reference</span><input id="p-ref" type="text" maxlength="40"></label>
+      <label class="inline-check"><input type="checkbox" id="p-ce"><span>The Control Engineer must be informed when this precaution is used</span></label></div>
+      <p class="errors" id="pErr" hidden></p><button type="submit" class="btn primary small" style="margin-top:12px">Add to the list</button></form>` : '<p class="hint">Only an SAP can add or retire precautions.</p>'}
+    <div class="tablebox compact"><table><thead><tr><th>No.</th><th>Precaution</th><th>Rule</th><th>Control Engineer</th><th>Added by</th><th>Status</th>${IS_SAP ? '<th></th>' : ''}</tr></thead><tbody>
+    ${list.map(p => `<tr><td data-label="No." class="mono">${esc(p.id)}</td><td data-label="Precaution">${esc(p.text)}</td><td data-label="Rule">${esc(p.ref || '—')}</td><td data-label="Control Engineer">${p.ce ? 'Inform' : '—'}</td><td data-label="Added by">${esc(p.by)}${p.at ? ` · ${esc(shortStamp(p.at))}` : ''}</td><td data-label="Status">${chip(p.status)}</td>${IS_SAP ? `<td><button type="button" class="btn ghost small" data-pr="${esc(p.id)}">${p.status === 'Retired' ? 'Restore' : 'Retire'}</button></td>` : ''}</tr>`).join('')}
+    </tbody></table></div></div></section>`;
+  shell('precautions', hero, main);
+  const f = document.getElementById('pform');
+  if(f) f.addEventListener('submit', e => {
+    e.preventDefault(); const t = document.getElementById('p-text').value.trim();
+    if(!t){ const x = document.getElementById('pErr'); x.textContent = 'Enter the precaution.'; x.hidden = false; return; }
+    addPrecaution(t, document.getElementById('p-ref').value.trim(), document.getElementById('p-ce').checked); location.reload();
+  });
+  document.querySelectorAll('[data-pr]').forEach(b => b.addEventListener('click', () => { const p = precById(b.dataset.pr); p.status = p.status === 'Retired' ? 'Active' : 'Retired'; saveState(); location.reload(); }));
+}
+function addPrecaution(text, ref, ce){
+  const max = STATE.precautions.map(p => +p.id.slice(3) || 0).reduce((a, b) => Math.max(a, b), 0);
+  const p = {id:`PR-${String(max + 1).padStart(3, '0')}`, text, ref, ce, by:ME.name, at:stamp(), status:'Active'};
+  STATE.precautions.push(p); saveState(); return p;
+}
+
+/* ---------- Site safety rules ---------- */
+function rulesPage(){
+  const hero = pageHero(crumbs('<span>Site safety rules</span>'), 'Settings', 'Site safety rules', 'The checks Controlink applies, and the clause in the site\'s own safety rules that each one comes from.');
+  const main = `<section class="block"><div class="wrap">
+    <p class="notice-warn">The default clause numbers follow the DNO safety rules supplied for this demonstration. Replace them with the clause numbers in the site's own electrical safety rules. The check wording is Powertec's own and does not reproduce any published rule book.</p>
+    <div class="tablebox compact"><table><thead><tr><th>Check</th><th>Site rule clause</th></tr></thead><tbody>
+    ${RULES.map(r => `<tr><td data-label="Check">${esc(r.text)}</td><td data-label="Site rule clause">${IS_SAP ? `<input class="rule-in" data-k="${r.k}" type="text" maxlength="40" value="${esc(ruleRef(r.k))}" aria-label="Clause for: ${esc(r.text)}">` : esc(ruleRef(r.k))}</td></tr>`).join('')}
+    </tbody></table></div>
+    ${IS_SAP ? '<button type="button" class="btn primary small" id="rSave" style="margin-top:14px">Save clause numbers</button><p class="saved" id="rOk" hidden>Saved on this device.</p>' : '<p class="hint">Only an SAP can change the clause numbers.</p>'}
+  </div></section>`;
+  shell('rules', hero, main);
+  const s = document.getElementById('rSave');
+  if(s) s.addEventListener('click', () => { document.querySelectorAll('.rule-in').forEach(i => { STATE.ruleRefs[i.dataset.k] = i.value.trim(); }); saveState(); document.getElementById('rOk').hidden = false; });
+}
+
+/* ---------- First aid ---------- */
+function firstAidPage(){
+  const hero = pageHero(crumbs('<span>First aid</span>'), 'Emergency', 'Electric shock: first aid', 'Follow the site emergency arrangements and your first aid training. This page is a reminder, not a substitute for training.');
+  const main = `<section class="block"><div class="wrap gc">
+    <div class="warning"><strong>Make it safe first</strong><ul>
+      <li>Do not touch the casualty with bare hands while they may still be in contact with the supply.</li>
+      <li>Switch off and isolate the supply, or send someone to do it straight away.</li>
+      <li><b>High voltage:</b> do not approach or attempt a rescue until an SAP confirms it is safe to do so.</li>
+      <li><b>Low voltage, if the supply cannot be switched off:</b> stand on dry insulating material and use insulating gloves or a dry non-conducting object, such as wood, plastic or dry rope, to move the casualty clear.</li></ul></div>
+    <h2>Once the danger is removed</h2><ul>
+      <li>Call for help: the site emergency number, and the emergency services (999 in the UK, 112 across Europe).</li>
+      <li>Check for a response. If there is none, shout for help, open the airway and check for normal breathing.</li>
+      <li>If they are not breathing normally, start CPR and send for the nearest defibrillator (AED).</li>
+      <li>Cool burns under cool running water for at least 20 minutes.</li>
+      <li>Anyone who has had an electric shock should be checked by a medical professional, even if they feel well.</li></ul>
+  </div></section>`;
+  shell('firstaid', hero, main);
+}
+
+/* ---------- Sign-in ---------- */
+function signInPage(){
+  document.title = 'Sign in · Controlink by Powertec';
+  const grp = (label, list) => `<optgroup label="${label}">${list.map(u => `<option value="${esc(u.id)}">${esc(u.name)} · ${esc(u.id)}${u.company && u.id.startsWith('RQ') ? ` · ${esc(u.company)}` : ''}</option>`).join('')}</optgroup>`;
+  document.body.innerHTML = `<main class="signin"><div class="signin-card">
+    <img src="logo-stack.png" alt="Powertec" class="signin-logo">
+    <h1>Controlink <small>by Powertec</small></h1>
+    <p>Sign in with your own number and PIN.</p>
+    <form id="sform" novalidate>
+      <label class="f"><span>Person</span><select id="s-user"><option value="">Choose your name</option>
+        ${grp('SAPs', AP_LIST.filter(a => a.role === 'SAP' && a.status === 'Active'))}${grp('APs', AP_LIST.filter(a => a.role === 'AP' && a.status === 'Active'))}${grp('Requesters and subcontractors', REQUESTERS)}</select></label>
+      <label class="f"><span>PIN</span><input id="s-pin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="8"></label>
+      <p class="errors" id="sErr" hidden></p>
+      <button type="submit" class="btn primary">Sign in</button>
+    </form>
+    <p class="hint">Demonstration: every PIN is ${DEMO_PIN}. This sign-in only shows how access is limited by role. It is not security: a live system needs individual accounts checked on a server.</p>
+  </div></main>`;
+  document.getElementById('sform').addEventListener('submit', e => {
+    e.preventDefault();
+    const u = document.getElementById('s-user').value, p = document.getElementById('s-pin').value, err = document.getElementById('sErr');
+    if(!u || p !== DEMO_PIN){ err.textContent = !u ? 'Choose your name.' : 'The PIN is not correct.'; err.hidden = false; return; }
+    try { localStorage.setItem(USER_KEY, u); } catch(_){ err.textContent = 'This browser is blocking storage, for example in a private window.'; err.hidden = false; return; }
+    location.reload();
+  });
+}
+
 /* ---------- Start ---------- */
 loadState();
+if(!STATE.precautions) STATE.precautions = PREC_SEED.map(p => ({...p}));
+if(!STATE.ruleRefs) STATE.ruleRefs = {};
+if(!STATE.opRequests) STATE.opRequests = seedOps();
+saveState();
 loadEvents().forEach(applyEvent);
+normaliseDocs();
 syncRegisters();
 const page = document.body.dataset.page;
-if((ROLE === 'contractor' && !CONTRACTOR_PAGES.has(page)) || (ROLE === 'mgmt' && (page === 'new' || page === 'requestnew'))) restrictedPage();
+if(page === 'print') printPage();
+else if(!ME) signInPage();
 else if(page === 'home') home();
+else if(page === 'irlist') opListPage('IR');
+else if(page === 'erlist') opListPage('ER');
+else if(page === 'opnew') opNewPage();
+else if(page === 'oprec') opRecPage();
+else if(page === 'precautions') precautionsPage();
+else if(page === 'rules') rulesPage();
+else if(page === 'firstaid') firstAidPage();
 else if(page.startsWith('guide')) guidePage();
 else if(page === 'requests') requestsPage();
 else if(page === 'requestnew') requestNewPage();

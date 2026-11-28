@@ -108,3 +108,9 @@ with verified site records before operational use.
 - Labels, buttons and headline numbers reduced; numbered boxes removed; data hall photography added (`dc-*.jpg`, `dc-lines.svg`).
 - Version 12.1: header bar removed; Powertec mark only (not on the home page) with a fixed menu button; compact status filters and summaries.
 - Video 1: the spoken phrase "New starter induction" removed from the opening.
+
+## Version 14 · Controlink by Powertec
+- Sign-in by person and PIN (demo PIN 1234). SAP: full access. AP: prepares documents, reviews requests, records clearance; cannot issue or cancel a PTW or SFT; an AP marked LOA authorised can issue and cancel an LOA. Requester: sees everything, raises requests only. Not security: live use needs server-side accounts.
+- Electronic HV PTW, LV PTW, SFT and LOA: section of apparatus made safe (written by the SAP), points of isolation and circuit main earths chosen on the drawings with lock and lockout box, additional precautions list the SAP can add to, task duration, issue with Control Engineer authority and rule checks, receipt, clearance, cancellation, suspension and transfer, all with electronic signatures. Printable on A4 (print.html).
+- Isolation and energisation requests: raised by the requester, reviewed by the AP office, approved by the Lead SAP or Control Engineer (added to the draft programme), recorded as carried out by an SAP. Registers for both.
+- Additional precautions register, site safety rules page (clause numbers editable by an SAP), first aid page.
