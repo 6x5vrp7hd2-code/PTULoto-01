@@ -1502,3 +1502,52 @@ body.print-view .sheet{box-shadow:0 1px 6px rgba(0,0,0,.15);min-height:277mm}
   .tablebox td.empty{flex:0 0 100%;color:var(--muted)}
   .tablebox td .rule-in{width:100%}
 }
+
+/* 15.5 drawing selection of the work area, potential infeeds, A4 view */
+.zone{display:grid;gap:10px}
+.zone .f{max-width:520px}
+.zone-title{margin:0;font-weight:700}
+.zone-help{margin:0}
+.zone-dw{position:relative}
+.zone-dw .dwgbox{cursor:crosshair}
+.zone-ov{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
+.zone-ov polyline{fill:none;stroke:#F58220;stroke-width:14;stroke-linecap:round;stroke-linejoin:round;opacity:.55}
+.zone-ov circle{fill:#F58220;opacity:.35}
+.dwgbox .lk{z-index:2}
+.dwgbox .lk.infeed{box-shadow:0 0 0 3px #F58220,0 0 0 6px rgba(245,130,32,.35);animation:zone-pulse 1.6s ease-in-out infinite}
+.dwgbox .lk.cmehl{box-shadow:0 0 0 3px #2FB36B,0 0 0 6px rgba(47,179,107,.3)}
+.dwgbox .lk.sugg:not(.picked){box-shadow:0 0 0 3px #F58220}
+@keyframes zone-pulse{50%{box-shadow:0 0 0 3px #F58220,0 0 0 9px rgba(245,130,32,.15)}}
+@media(prefers-reduced-motion:reduce){.dwgbox .lk.infeed{animation:none}}
+.zone-toast{background:#232A33;border-left:3px solid #F58220;padding:8px 12px;font-size:13px}
+.zone-secs{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.zone-secs li{display:grid;gap:2px;padding:8px 10px;background:var(--fade);border-left:3px solid #F58220}
+.zone-secs small{color:var(--muted)}
+.zone-h{margin:12px 0 4px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--orange)}
+.zone-locks,.sugg-list{list-style:none;margin:0;padding:0}
+.zone-locks li,.sugg-list li{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:7px 2px;border-bottom:1px solid var(--line);font-size:13.5px}
+.zone-use,.sugg-list em{font-size:12px;color:#E0A040;font-style:normal}
+.sugg-list li .btn{margin-left:auto}
+.sugg-list li.on{background:rgba(245,130,32,.08)}
+.sugg-box{display:grid;gap:8px;padding:12px;border:1px dashed rgba(245,130,32,.6);margin-bottom:8px}
+.zone-panel{margin-top:18px}
+/* A4 view */
+.a4ov{position:fixed;inset:0;z-index:300;background:#4A5058;overflow:auto;-webkit-overflow-scrolling:touch}
+.a4bar{position:sticky;top:0;z-index:2;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:10px 16px;background:#14181D;color:#F2F2F2}
+.a4bar span{font-size:12px;color:#AEB6C0;margin-right:auto}
+.a4pages{padding:16px 12px 40px}
+.a4 .sheets{zoom:var(--z,1);width:210mm;margin:0 auto;gap:16px}
+.a4 .sheet{width:210mm;min-height:297mm;padding:10mm;box-sizing:border-box;border-radius:0;box-shadow:0 2px 12px rgba(0,0,0,.35)}
+.a4 .sh-no b{font-size:14px}
+body.print-view.a4 .sheets{max-width:none}
+body.print-view.a4 .print-bar{max-width:none}
+@media print{
+  .a4 .sheets{zoom:1!important;width:auto}
+  .a4 .sheet{width:auto;min-height:0;padding:0;box-shadow:none;page-break-after:always;break-after:page;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .a4 .sheet:last-child{page-break-after:auto;break-after:auto}
+  body.a4-open > *:not(.a4ov){display:none!important}
+  body.a4-open{background:#fff!important;padding:0!important}
+  .a4ov{position:static;background:#fff;overflow:visible}
+  .a4bar{display:none!important}
+  .a4pages{padding:0}
+}

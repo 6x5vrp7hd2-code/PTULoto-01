@@ -616,7 +616,7 @@ function record(){
   if(DOC_SETS.includes(set)){
     title = set === 'loa' ? r.area : r.work;
     const facts = [set === 'loa' ? '' : `Box ${r.box ? link(r.box) : '—'}`, `${set === 'loa' ? 'Recipient' : 'CP'} ${cpLink(recipientId(r))}`, r.request ? `Request ${reqLink(r.request)}` : '', r.xref ? `Cross-ref ${link(r.xref)}` : ''].filter(Boolean);
-    body = `<p class="doc-facts">${facts.join('<span>·</span>')}</p>${docActions(r, set)}<div class="doc-tools">${printLink(r.id)}<a class="btn ghost small" href="${U('firstaid.html')}">First aid</a></div>${docSheet(r, set)}`;
+    body = `<p class="doc-facts">${facts.join('<span>·</span>')}</p>${docActions(r, set)}<div class="doc-tools">${a4Button()}<a class="btn ghost small" href="${U('firstaid.html')}">First aid</a></div>${(A4_SHEET = {html:docSheet(r, set), title:`${r.id} · ${DOC_TITLE[set]}`}).html}`;
     side = cpPanel(recipientId(r), set === 'loa' ? 'Recipient' : 'Competent person') + logPanel(r.id);
   }
   if(set === 'cp'){
@@ -654,11 +654,11 @@ function drawingHTML(dw, o = {}){
   const D = DRAWINGS[dw];
   const circles = DATA.keys.filter(k => k.dw === dw).map(k => {
     const used = !!k.doc, oos = k.status === 'Out of service';
-    const cls = ['lk', k.sys === 'HV' ? 'hv' : 'lv', used ? 'used' : '', oos ? 'oos' : '', o.picked && o.picked.has(k.id) ? 'picked' : '', o.focus && `${k.dw}|${k.board}` === o.focus ? 'focus' : '', o.sys && !o.sys.includes(k.sys) ? 'off' : '', o.highlight === k.id ? 'hl' : ''].join(' ');
+    const cls = ['lk', k.sys === 'HV' ? 'hv' : 'lv', used ? 'used' : '', oos ? 'oos' : '', o.picked && o.picked.has(k.id) ? 'picked' : '', o.focus && `${k.dw}|${k.board}` === o.focus ? 'focus' : '', o.sys && !o.sys.includes(k.sys) ? 'off' : '', o.highlight === k.id ? 'hl' : '', o.sugg && o.sugg.has(k.id) ? 'sugg' : ''].join(' ');
     const t = `${k.id} · ${k.board} · ${k.point}${used ? ` · in use on ${k.doc}` : oos ? ' · out of service' : ''}`;
     return `<button type="button" class="${cls}" data-lock="${k.id}" style="left:${(k.x / D.w * 100).toFixed(3)}%;top:${(k.y / D.h * 100).toFixed(3)}%" title="${esc(t)}" aria-label="${esc(t)}">${k.n}</button>`;
   }).join('');
-  return `<div class="dwgscroll"><div class="dwgbox" data-dw="${dw}" style="--dw:${D.view}px;--r:${D.r};aspect-ratio:${D.w}/${D.h}"><img src="${D.img}" alt="${esc(D.title)}" draggable="false">${circles}</div></div>`;
+  return `<div class="dwgscroll"><div class="dwgbox" data-dw="${dw}" style="--dw:${D.view}px;--r:${D.r};aspect-ratio:${D.w}/${D.h}"><img src="${D.img}" alt="${esc(D.title)}" draggable="false">${o.overlay || ''}${circles}</div></div>`;
 }
 /* Two-finger pinch (and ctrl + wheel or trackpad pinch on a computer) to enlarge or reduce a drawing,
    keeping the point between the fingers in place. Lock circles scale with the drawing. */
@@ -694,6 +694,142 @@ function scrollToLocks(sc, box, ids){
   const top = box.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop;
   sc.scrollTop = Math.max(0, top + cy - sc.clientHeight / 2);
 }
+/* ---------- Sections of apparatus and their potential infeeds ----------
+   Each section (a cable, busbar, switchboard or transformer) is bounded by switches. Every bounding switch is a
+   potential infeed: its isolation lock is a point of isolation to assess and its earth switch a possible circuit
+   main earth. Shapes are drawn in drawing pixels and used to find the section nearest a tap. */
+let NET = null;
+const LV_BACKFEED = 'The LV side of this transformer can back-feed it. Assess the LV incomer on the LV drawing.';
+function netSections(){
+  if(NET) return NET;
+  const K = DATA.keys, out = [], add = o => out.push({note:'', ...o});
+  const sw = (board, code) => {
+    const ks = K.filter(k => k.board === board && k.meta && k.meta.sw === code), iso = ks.find(k => !isEarth(k.id)), earth = ks.find(k => isEarth(k.id));
+    if(!iso) return null;
+    return {iso:iso.id, earth:earth ? earth.id : '', x:iso.x, y:iso.y, short:iso.meta.g === 'UPM' ? `UPM ${iso.meta.upm} ${code}` : `${board} ${code}`};
+  };
+  const umsOn = dw => [...new Set(K.filter(k => k.dw === dw && k.meta && k.meta.g === 'UMS').map(k => k.board))];
+  umsOn('hvring').forEach(b => {
+    const ks = K.filter(k => k.board === b && !isEarth(k.id)), sws = [...new Set(ks.map(k => k.meta.sw))].map(c => sw(b, c)).filter(Boolean);
+    const side = ks[0].x < 1280 ? -80 : 80, pts = ks.map(k => [k.x, k.y]).sort((p, q) => p[1] - q[1]);
+    add({id:`bus:${b}`, name:`${b} switchboard busbar`, eq:b, sw:sws, shapes:{hvring:[pts, pts.map(p => [p[0] + side, p[1]])]}});
+    ['VCB01','VCB02'].forEach(c => { const s = sw(b, c); if(!s) return; const d = side < 0 ? 1 : -1;
+      add({id:`cab:${b}-${c}`, name:`${b} ${c} incoming supply cable`, eq:b, sw:[s], shapes:{hvring:[[[s.x + d * 20, s.y + 27], [s.x + d * 210, s.y + 27]]]}, note:'The other end of this cable is not on this drawing. Confirm the isolation at the supply end.'}); });
+  });
+  umsOn('hvxfm').forEach(b => {
+    const ks = K.filter(k => k.board === b && !isEarth(k.id)), sws = [...new Set(ks.map(k => k.meta.sw))].map(c => sw(b, c)).filter(Boolean);
+    const xs = ks.map(k => k.x), y = b === 'UMS03' ? 330 : 880;
+    add({id:`bus:${b}`, name:`${b} switchboard busbar`, eq:b, sw:sws, shapes:{hvxfm:[[[Math.min(...xs), y], [Math.max(...xs) + 26, y]], ...ks.map(k => [[k.x, k.y]])]}});
+  });
+  [1,2,3,4,5].forEach(c => {
+    const fcb = (b, s) => { const k = K.find(x => x.board === b && x.meta && x.meta.swname === `FCB Colo ${c} ring, side ${s}`); return k ? sw(b, k.meta.sw) : null; };
+    const upms = [...new Set(K.filter(k => k.meta && k.meta.g === 'UPM' && k.meta.colo === c).map(k => k.board))].sort((a, b) => sw(a,'MCS1').x - sw(b,'MCS1').x);
+    const ends = [fcb('UMS01','A'), ...upms.flatMap(u => [sw(u,'MCS1'), sw(u,'MCS2')]), fcb('UMS02','B')];
+    for(let i = 0; i + 1 < ends.length; i += 2){ const p = ends[i], q = ends[i+1]; if(!p || !q) continue;
+      add({id:`ring:${c}:${i/2}`, name:`Colo ${c} ring cable, ${p.short} to ${q.short}`, eq:`RING${c}`, sw:[p, q], shapes:{hvring:[[[p.x, p.y + 28], [q.x, q.y + 28]]]}}); }
+    upms.forEach(u => {
+      const m1 = sw(u,'MCS1'), m2 = sw(u,'MCS2'), v = sw(u,'VCB'), code = K.find(k => k.board === u).meta.upm;
+      add({id:`upm:${code}`, name:`${u} switchgear`, eq:`UPM-${code}`, sw:[m1, m2, v].filter(Boolean), shapes:{hvring:[[[m1.x, m1.y + 28], [m2.x, m2.y + 28]], [[v.x + 30, m1.y + 28], [v.x + 30, v.y]]]}});
+      add({id:`xfm01:${code}`, name:`${u.replace(/ UPM$/, '')} XFM01 transformer`, eq:`XFM01-${code}`, sw:[v], shapes:{hvring:[[[v.x + 30, v.y + 30], [v.x + 30, v.y + 70]]]}, note:LV_BACKFEED});
+    });
+  });
+  const f1 = sw('UMS02','VCB08'), t1 = sw('UMS03','VCB01');
+  if(f1 && t1) add({id:'cab:UMS02-UMS03', name:'Cable UMS02 VCB08 to UMS03 VCB01', eq:'UMS03', sw:[f1, t1], shapes:{hvring:[[[f1.x - 20, f1.y + 27], [f1.x - 200, f1.y + 27]]], hvxfm:[[[t1.x + 26, t1.y], [1000, 170], [390, 170]]]}});
+  const f2 = sw('UMS02','VCB09'), t2 = sw('UMS11','VCB02');
+  if(f2 && t2) add({id:'cab:UMS02-UMS11', name:'Loop feeder UMS02 VCB09 to UMS11 VCB02', eq:'UMS11', sw:[f2, t2], shapes:{hvring:[[[f2.x - 20, f2.y + 27], [f2.x - 200, f2.y + 27]]], hvxfm:[[[90, 230], [90, 610], [t2.x + 22, 610], [t2.x + 22, t2.y]]]}});
+  [1,2,3,4].forEach(n => { const f = sw('UMS03', `VCB0${n + 1}`), t = sw(`UMS1${n}`, 'VCB01'), y = 560 + 14 * (n - 1); if(!f || !t) return;
+    add({id:`cab:UMS03-UMS1${n}`, name:`Cable UMS03 VCB0${n + 1} to UMS1${n} VCB01`, eq:`UMS1${n}`, sw:[f, t], shapes:{hvxfm:[[[f.x + 26, f.y + 10], [f.x + 26, y], [t.x + 22, y], [t.x + 22, t.y]]]}}); });
+  [1,2,3].forEach(n => { const f = sw(`UMS1${n}`, 'VCB03'), t = sw(`UMS1${n + 1}`, 'VCB02'); if(!f || !t) return;
+    add({id:`cab:UMS1${n}-UMS1${n + 1}`, name:`Loop cable UMS1${n} VCB03 to UMS1${n + 1} VCB02`, eq:`UMS1${n + 1}`, sw:[f, t], shapes:{hvxfm:[[[f.x + 22, f.y], [f.x + 22, 640], [t.x + 22, 640], [t.x + 22, t.y]]]}}); });
+  K.filter(k => k.dw === 'hvxfm' && k.meta && /^FCB Colo \d cell \d XFM02$/.test(k.meta.swname || '') && !isEarth(k.id)).forEach(k => {
+    const [, c, n] = k.meta.swname.match(/Colo (\d) cell (\d)/), s = sw(k.board, k.meta.sw);
+    add({id:`xfm02:C${c}-${n}`, name:`Colo ${c} · Cell ${n} XFM02 transformer`, eq:`XFM02-C${c}-${n}`, sw:[s], shapes:{hvxfm:[[[s.x + 22, s.y + 40], [s.x + 22, s.y + 130]]]}, note:LV_BACKFEED});
+  });
+  const boards = new Map();
+  K.filter(k => k.sys === 'LV' || (k.meta && k.meta.g === 'IMP')).forEach(k => { const key = `${k.dw}|${k.board}`; if(!boards.has(key)) boards.set(key, []); boards.get(key).push(k); });
+  boards.forEach((ks, key) => {
+    const iso = ks.filter(k => !isEarth(k.id)), earth = ks.filter(k => isEarth(k.id));
+    add({id:`brd:${key}`, name:`${ks[0].board}`, eq:EQUIP.has(`LV|${key}`) ? `LV|${key}` : '', sw:[...iso.map(k => ({iso:k.id, earth:'', x:k.x, y:k.y})), ...earth.map(k => ({iso:'', earth:k.id, x:k.x, y:k.y}))],
+      shapes:{[ks[0].dw]:ks.map(k => [[k.x, k.y]])}, note:'The connections on this drawing are not mapped, so every switch on this board is shown as a possible infeed. Confirm which apply.'});
+  });
+  NET = out; return out;
+}
+const secById = id => netSections().find(s => s.id === id);
+function zoneLocks(ids){
+  const poi = [], cme = [];
+  (ids || []).map(secById).filter(Boolean).forEach(s => s.sw.forEach(w => { if(w.iso && !poi.includes(w.iso)) poi.push(w.iso); if(w.earth && !cme.includes(w.earth)) cme.push(w.earth); }));
+  return {poi, cme};
+}
+function nearestSection(dw, x, y){
+  const seg = (p, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], l = dx * dx + dy * dy; let t = l ? ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l : 0; t = Math.max(0, Math.min(1, t)); return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy); };
+  let best = null;
+  netSections().forEach(s => (s.shapes[dw] || []).forEach(pl => {
+    const d = pl.length === 1 ? Math.hypot(x - pl[0][0], y - pl[0][1]) : Math.min(...pl.slice(1).map((b, i) => seg([x, y], pl[i], b)));
+    if(!best || d < best.d) best = {s, d};
+  }));
+  return best && best.d <= DRAWINGS[dw].w * 0.045 ? best.s : null;
+}
+const zoneSvg = (dw, ids) => { const D = DRAWINGS[dw];
+  return `<svg class="zone-ov" viewBox="0 0 ${D.w} ${D.h}" preserveAspectRatio="none" aria-hidden="true">${(ids || []).map(secById).filter(Boolean).flatMap(s => (s.shapes[dw] || []).map(pl => pl.length === 1 ? `<circle cx="${pl[0][0]}" cy="${pl[0][1]}" r="${D.w * 0.016}"/>` : `<polyline points="${pl.map(p => p.join(',')).join(' ')}"/>`)).join('')}</svg>`; };
+const lockLine = id => { const k = find(id); if(!k) return esc(id); const r = k.r; return `${pill(id)} <span>${esc(r.board)} · ${esc(r.point)}</span>${r.doc ? ` <span class="zone-use">In use on ${link(r.doc)}</span>` : r.status === 'Out of service' ? ' <span class="zone-use">Out of service</span>' : ''}`; };
+function zoneSummary(ids){
+  const z = zoneLocks(ids), secs = (ids || []).map(secById).filter(Boolean);
+  if(!secs.length) return '<p class="hint">Nothing selected yet.</p>';
+  return `<ul class="zone-secs">${secs.map(s => `<li><b>${esc(s.name)}</b>${s.note ? `<small>${esc(s.note)}</small>` : ''}</li>`).join('')}</ul>
+    <h5 class="zone-h">Potential infeeds: points of isolation to assess (${z.poi.length})</h5><ul class="zone-locks">${z.poi.map(id => `<li>${lockLine(id)}</li>`).join('') || '<li class="hint">None</li>'}</ul>
+    ${z.cme.length ? `<h5 class="zone-h">Earth switches at those points: possible circuit main earths (${z.cme.length})</h5><ul class="zone-locks">${z.cme.map(id => `<li>${lockLine(id)}</li>`).join('')}</ul>` : ''}`;
+}
+/* The drawing selector. sel is an array of section ids, changed in place. Without onChange it is read only. */
+function zoneWidget(el, sel, onChange){
+  const used = [...new Set(sel.map(secById).filter(Boolean).flatMap(s => Object.keys(s.shapes)))];
+  const dws = onChange ? Object.keys(DRAWINGS) : used;
+  if(!dws.length){ el.innerHTML = '<p class="hint">No location was selected on a drawing.</p>'; return; }
+  let dw = used[0] || dws[0];
+  el.innerHTML = `<div class="zone">${dws.length > 1 ? `<label class="f"><span>Drawing</span><select class="zone-pick">${dws.map(d => `<option value="${d}">${esc(DRAWINGS[d].title)}</option>`).join('')}</select></label>` : `<p class="zone-title">${esc(DRAWINGS[dw].title)}</p>`}
+    ${onChange ? '<p class="hint zone-help">Tap the cable, busbar, switchboard or transformer where the work is. Tap it again to remove it. Every switch that could feed it is ringed in orange.</p>' : ''}
+    <div class="zone-dw"></div><div class="zone-toast" hidden></div><div class="zone-sum"></div></div>`;
+  const host = el.querySelector('.zone-dw'), sum = el.querySelector('.zone-sum'), toastEl = el.querySelector('.zone-toast');
+  let tt;
+  const say = m => { toastEl.innerHTML = m; toastEl.hidden = false; clearTimeout(tt); tt = setTimeout(() => { toastEl.hidden = true; }, 5000); };
+  function paint(){
+    const box = host.querySelector('.dwgbox'), z = zoneLocks(sel);
+    box.querySelector('.zone-ov').outerHTML = zoneSvg(dw, sel);
+    box.querySelectorAll('.lk').forEach(b => { b.classList.toggle('infeed', z.poi.includes(b.dataset.lock)); b.classList.toggle('cmehl', z.cme.includes(b.dataset.lock)); });
+    sum.innerHTML = zoneSummary(sel);
+  }
+  function draw(){
+    host.innerHTML = drawingHTML(dw, {overlay:zoneSvg(dw, sel)});
+    const box = host.querySelector('.dwgbox'); wireZoom(box.parentElement, box);
+    const z = zoneLocks(sel), here = DATA.keys.filter(k => k.dw === dw && (z.poi.includes(k.id) || z.cme.includes(k.id))).map(k => k.id);
+    if(here.length) requestAnimationFrame(() => scrollToLocks(box.parentElement, box, here));
+    if(onChange) box.addEventListener('click', e => {
+      const r = box.getBoundingClientRect(), D = DRAWINGS[dw], x = (e.clientX - r.left) / r.width * D.w, y = (e.clientY - r.top) / r.height * D.h;
+      const s = nearestSection(dw, x, y);
+      if(!s){ say('Nothing found there. Tap on the line, busbar or transformer itself, or zoom in.'); return; }
+      const i = sel.indexOf(s.id);
+      if(i > -1){ sel.splice(i, 1); say(`Removed: ${esc(s.name)}`); } else { sel.push(s.id); say(`Selected: <b>${esc(s.name)}</b>`); }
+      paint(); onChange(s, i === -1);
+    });
+    paint();
+  }
+  const pick = el.querySelector('.zone-pick');
+  if(pick){ pick.value = dw; pick.addEventListener('change', () => { dw = pick.value; draw(); }); }
+  draw();
+}
+/* ---------- A4 view: the document exactly as it prints ---------- */
+function a4Open(html, title){
+  const ov = document.createElement('div'); ov.className = 'a4ov'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true');
+  ov.innerHTML = `<div class="a4bar"><b>${esc(title || 'A4 document')}</b><span>A4 portrait, as printed</span><button type="button" class="btn primary small" data-a4="print">Print</button><button type="button" class="btn ghost small" data-a4="close">Back to the app</button></div><div class="a4pages a4">${html}</div>`;
+  document.body.appendChild(ov); document.body.classList.add('a4-open');
+  const fit = () => { const w = ov.querySelector('.a4pages').clientWidth - 24; ov.style.setProperty('--z', Math.min(1, w / 794).toFixed(3)); };
+  fit(); window.addEventListener('resize', fit);
+  ov.addEventListener('click', e => { const a = e.target.closest('[data-a4]'); if(!a) return;
+    if(a.dataset.a4 === 'print') window.print();
+    else { window.removeEventListener('resize', fit); ov.remove(); document.body.classList.remove('a4-open'); } });
+}
+let A4_SHEET = null;
+document.addEventListener('click', e => { if(e.target.closest('[data-a4open]') && A4_SHEET) a4Open(A4_SHEET.html, A4_SHEET.title); });
+const a4Button = (label = 'View A4 document') => `<button type="button" class="btn ghost small" data-a4open>${label}</button>`;
 function schematic(){
   const hl = (new URLSearchParams(location.search).get('lock') || '').toUpperCase(), hk = DATA.keys.find(k => k.id === hl);
   const hero = pageHero(crumbs('<span>Drawings</span>'), 'Drawings and live lock status', 'Drawings', 'Blue circles are HV safety locks on every isolation point and earth switch. Yellow circles are LV safety locks. Numbers in use on a live or pending document are greyed out and struck through: tap one to open its document, or tap a free number to see the lock.');
@@ -798,10 +934,12 @@ function newDoc(){
         <div class="f" id="wrap-lv" hidden><span><i class="dot lv"></i>LV plant * <small>Opens the LV drawing.</small></span>
           <div class="addrow"><select id="f-plant-lv"></select><button type="button" class="btn ghost small" data-open="lv">Drawing</button></div></div>
         <label class="f"><span>Lockout box * <small>Every key goes into this box, locked with its own red lock of the same number.</small></span><select id="f-box"></select></label>
-        <div class="f wide"><span>Points of isolation selected <small>Tap switch and circuit breaker lock numbers on the drawing.</small></span><div id="poiTable"></div></div>
+        <div class="f wide sugg-box" id="reqPoi" hidden></div>
+        <div class="f wide"><span>Points of isolation selected <small>Select from the requested points above, or tap lock numbers on the drawing.</small></span><div id="poiTable"></div></div>
       </div></div>
       <div class="fgroup" data-step="2" id="cmeGroup" hidden><h3>Circuit main earths</h3><div class="fgrid">
         <div class="f wide"><span>Circuit main earths selected <small>Choose the plant above, then tap earth switch lock numbers on the drawing.</small></span>
+          <div class="sugg-box" id="reqCme" hidden></div>
           <div class="addrow"><button type="button" class="btn ghost small" id="openCme">Choose circuit main earths on the drawing</button></div><div id="cmeTable"></div></div>
       </div></div>
       <div class="fgroup" data-step="2" data-for="LOA"><h3>Safety precautions applicable</h3><div class="fgrid">
@@ -823,7 +961,7 @@ function newDoc(){
         <label class="f wide" data-for="HVPTW LVPTW"><span>Cross-reference <small>Another permit for a different working party on the same apparatus. ${refTag('parties')}</small></span><select id="f-xref"></select></label>
         <div class="cpcard wide" id="cpPreview" hidden></div>
       </div></div>
-      <div data-step="4"><div class="fgroup"><h3>Check before saving</h3><div id="review"></div></div><div id="progCheck"></div></div>
+      <div data-step="4"><div class="fgroup"><h3>Check before saving</h3><div id="review"></div><div class="doc-tools" style="margin-top:14px"><button type="button" class="btn ghost small" id="a4Draft">View A4 document</button></div></div><div id="progCheck"></div></div>
       <div class="errors" id="errors" role="alert" hidden></div>
       <div class="formfoot"><button type="button" class="btn ghost" id="stBack">Back</button><button type="button" class="btn primary" id="stNext">Next ${I.arrow}</button><button type="submit" class="btn primary" id="stSave">Save prepared document ${I.arrow}</button></div>
       <p class="hint">Saved on this phone or computer only. The keys are recorded as with the AP until the document is issued.</p>
@@ -873,8 +1011,28 @@ function newDoc(){
     const r = reqById($('f-req').value);
     const names = [...new Set([...(r ? r.equip.map(eqName) : []), ...[...poi, ...cme].map(id => find(id).r.board)])];
     $('secRef').innerHTML = names.length ? names.map(n => `<li>${esc(n)}</li>`).join('') : '<li class="hint">Nothing selected yet</li>';
-    refreshProg();
+    renderSugg(); refreshProg();
   }
+  const reqZone = () => { const r = reqById($('f-req').value); return r && r.zone && r.zone.length ? {r, z:zoneLocks(r.zone)} : null; };
+  function renderSugg(){
+    const q = reqZone(), sl = sysList();
+    $('reqPoi').hidden = !q || !q.z.poi.length; $('reqCme').hidden = !q || !cmeOn() || !q.z.cme.length;
+    if(!q) return;
+    const row = (id, kind) => { const k = find(id).r, on = (kind === 'cme' ? cme : poi).includes(id);
+      const why = k.doc ? `In use on ${k.doc}` : k.status === 'Out of service' ? 'Out of service' : !sl.includes(k.sys) ? `${k.sys} lock, not on this document` : '';
+      return `<li class="${on ? 'on' : ''}">${pill(id)}<span>${esc(k.board)} · ${esc(k.point)}</span>${why ? `<em>${esc(why)}</em>` : `<button type="button" class="btn ${on ? 'primary' : 'ghost'} small" data-sg="${kind}:${id}">${on ? 'Selected ✓' : 'Select'}</button>`}</li>`; };
+    const block = (kind, ids, head) => `<span>${head} <small>From the drawing selection on ${reqLink(q.r.id)}.</small></span><ul class="sugg-list">${ids.map(id => row(id, kind)).join('')}</ul><button type="button" class="btn ghost small" data-sgall="${kind}">Select all available</button>`;
+    $('reqPoi').innerHTML = block('poi', q.z.poi, `Requested: ${q.z.poi.length} potential ${q.z.poi.length === 1 ? 'infeed' : 'infeeds'} to assess`);
+    $('reqCme').innerHTML = block('cme', q.z.cme, `Earth switches at the requested points`);
+  }
+  document.addEventListener('click', e => {
+    const one = e.target.closest('[data-sg]'), all = e.target.closest('[data-sgall]'); if(!one && !all) return;
+    const q = reqZone(); if(!q) return;
+    const sl = sysList(), ok = id => { const k = find(id).r; return !k.doc && k.status !== 'Out of service' && sl.includes(k.sys); };
+    if(one){ const [kind, id] = one.dataset.sg.split(':'), arr = kind === 'cme' ? cme : poi, i = arr.indexOf(id); if(i > -1) arr.splice(i, 1); else if(ok(id)) arr.push(id); }
+    else { const kind = all.dataset.sgall, arr = kind === 'cme' ? cme : poi; q.z[kind].filter(id => ok(id) && !arr.includes(id)).forEach(id => arr.push(id)); }
+    fillLocks();
+  });
   function issueCheck(){
     const r = reqById($('f-req').value); if(!r) return null;
     const from = expiryMillis(fromInput($('f-start').value)) || Date.now(), to = expiryMillis(fromInput($('f-end').value)) || from + 8 * 3600e3;
@@ -906,6 +1064,7 @@ function newDoc(){
       if(r.doc === 'LOA'){ setSel('f-area', r.location); $('f-loawork').value = r.work; $('f-access').value = r.location; }
       else {
         setSel('f-work', r.work); setSel('f-loc', r.location);
+        if(!$('f-section').value.trim()) $('f-section').value = [...r.equip.map(eqName), ...(r.zone || []).map(secById).filter(Boolean).map(s => s.name)].filter((v, i, a) => a.indexOf(v) === i).join('\n');
         if(r.doc === 'SFT'){ const kinds = [...new Set(r.equip.map(id => EQUIP.get(id).sys))]; $('f-sys').value = kinds.length > 1 ? 'HV,LV' : kinds[0]; showSys(); }
         r.equip.forEach(id => { const x2 = id.match(/^XFM02-C\d-(\d)$/), name = x2 ? `UMS1${x2[1]}` : eqName(id).replace(/ XFM01$/, ' UPM'), p = PLANTS.find(x => x.name === name || `LV|${x.key}` === id); if(p) $(`f-plant-${p.sys.toLowerCase()}`).value = p.key; });
       }
@@ -925,7 +1084,7 @@ function newDoc(){
     const p = PLANTS.find(x => x.key === key); if(!p) return;
     pickMode = mode; const D = DRAWINGS[p.dw], arr = mode === 'cme' ? cme : poi;
     picker.innerHTML = `<div class="phead"><div class="ptitle"><span class="kicker orange">${mode === 'cme' ? 'Circuit main earths' : 'Points of isolation'} · ${esc(D.title)}</span><b>${esc(p.name)}</b><small>${mode === 'cme' ? 'Tap earth switch lock numbers to add them as circuit main earths.' : 'Tap switch and circuit breaker lock numbers to add them as points of isolation.'} Grey, struck-through numbers are in use.</small></div><button type="button" class="btn primary small" id="pickDone">Done · <span id="pickCount"></span></button></div>
-      <div class="pbody" id="pickBody">${drawingHTML(p.dw, {picked:new Set([...poi, ...cme]), focus:p.key, sys:sysList()})}</div>
+      <div class="pbody" id="pickBody">${drawingHTML(p.dw, {picked:new Set([...poi, ...cme]), focus:p.key, sys:sysList(), sugg:(q => q ? new Set([...q.z.poi, ...q.z.cme]) : null)(reqZone())})}</div>
       <div class="plegend"><span><i class="lk ${p.sys.toLowerCase()} mini">1</i>Free</span><span><i class="lk ${p.sys.toLowerCase()} mini picked">1</i>Selected</span><span><i class="lk ${p.sys.toLowerCase()} mini used">1</i>In use</span></div><div class="ptoast" hidden></div>`;
     picker.hidden = false; document.body.style.overflow = 'hidden';
     const count = () => { picker.querySelector('#pickCount').textContent = `${arr.length} selected`; }; count();
@@ -1019,6 +1178,15 @@ function newDoc(){
   ['f-start','f-end','f-area'].forEach(id => $(id).addEventListener('change', refreshProg));
   const qReq = new URLSearchParams(location.search).get('request');
   if(qReq && [...$('f-req').options].some(o => o.value === qReq)){ $('f-req').value = qReq; applyRequest(); }
+  function buildDoc(id, now){
+    const t = type(), r = reqById($('f-req').value), cp = cpById($('f-cp').value) || {id:''};
+    const start = fromInput($('f-start').value), end = fromInput($('f-end').value);
+    const plocks = t === 'LOA' ? [] : [$('f-cp').value, ...wp].filter(Boolean);
+    const base = {id, status:'Pending issue', ap:'', preparedBy:ME.id, prepared:now, issued:'', start, expiry:end, precautions:[...document.querySelectorAll('.prec:checked')].map(c => c.value), precNote:$('f-precnote').value.trim(), request:r ? r.id : '', equip:r ? [...r.equip] : [], sigs:{}};
+    if(t === 'LOA') return {...base, area:$('f-area').value, loaType:$('f-loatype').value, access:$('f-access').value.trim(), loaWork:$('f-loawork').value.trim(), precPlant:$('f-pplant').value.trim(), precEnv:$('f-penv').value.trim(), precAccess:$('f-paccess').value.trim(), ceRecord:$('f-cerec').checked, reason:$('f-loatype').value, bounds:$('f-paccess').value.trim(), holder:cp.id, ptw:$('f-ptw').value};
+    return {...base, sys:sysList().join(' & '), work:$('f-work').value, ...(t === 'SFT' ? {test:$('f-test').value} : {}), loc:$('f-loc').value, section:$('f-section').value.trim(), poi:[...poi], cme:[...cme], keys:[...poi, ...cme], box:$('f-box').value, loa:'', cp:cp.id, plocks, xref:$('f-xref').value};
+  }
+  $('a4Draft').addEventListener('click', () => { const t = type(); if(!t) return; const set = {HVPTW:'hvptw', LVPTW:'lvptw', SFT:'sft', LOA:'loa'}[t]; a4Open(docSheet(buildDoc(`${t}-DRAFT`, stamp()), set), `${docTypeName(t)} · draft, not saved`); });
   $('docform').addEventListener('submit', e => {
     e.preventDefault();
     const t = type(), err = [], need = (id, msg) => { if(!String($(id).value).trim()) err.push(msg); };
@@ -1048,17 +1216,8 @@ function newDoc(){
     const box = $('errors');
     if(err.length){ box.innerHTML = `<b>Before saving:</b><ul>${err.map(x => `<li>${x}</li>`).join('')}</ul>`; box.hidden = false; box.scrollIntoView({behavior:'smooth', block:'center'}); return; }
     box.hidden = true;
-    const cp = cpById($('f-cp').value), now = stamp(), id = nextId(t);
-    const precautions = [...document.querySelectorAll('.prec:checked')].map(c => c.value);
-    const base = {id, status:'Pending issue', ap:'', preparedBy:ME.id, prepared:now, issued:'', start, expiry:end, precautions, precNote:$('f-precnote').value.trim(), request:pc.r.id, equip:[...pc.r.equip], sigs:{}};
-    let doc, log;
-    if(t === 'LOA'){
-      doc = {...base, area:$('f-area').value, loaType:$('f-loatype').value, access:$('f-access').value.trim(), loaWork:$('f-loawork').value.trim(), precPlant:$('f-pplant').value.trim(), precEnv:$('f-penv').value.trim(), precAccess:$('f-paccess').value.trim(), ceRecord:$('f-cerec').checked, reason:$('f-loatype').value, bounds:$('f-paccess').value.trim(), holder:cp.id, ptw:$('f-ptw').value};
-      log = [[hhmm(now), `LOA prepared by ${ME.name} for ${cp.name}`]];
-    } else {
-      doc = {...base, sys:sysList().join(' & '), work:$('f-work').value, ...(t === 'SFT' ? {test:$('f-test').value} : {}), loc:$('f-loc').value, section:$('f-section').value.trim(), poi:[...poi], cme:[...cme], keys:[...poi, ...cme], box:$('f-box').value, loa:'', cp:cp.id, plocks, xref:$('f-xref').value};
-      log = [[hhmm(now), `Prepared by ${ME.name}. Keys ${doc.keys.join(', ')} drawn; tags hung on hooks; ${doc.box} reserved`]];
-    }
+    const cp = cpById($('f-cp').value), now = stamp(), id = nextId(t), doc = buildDoc(id, now);
+    const log = t === 'LOA' ? [[hhmm(now), `LOA prepared by ${ME.name} for ${cp.name}`]] : [[hhmm(now), `Prepared by ${ME.name}. Keys ${doc.keys.join(', ')} drawn; tags hung on hooks; ${doc.box} reserved`]];
     if(!addEvent({op:'create', doc, log})){ box.innerHTML = '<b>Could not save.</b> This browser is blocking storage, for example in a private window.'; box.hidden = false; return; }
     pc.r.status = 'Document prepared'; pc.r.docId = id; pc.r.log.push([now, ME.name, `${DOC_NAME[docSet(id)]} ${id} prepared`]); saveState();
     location.href = recUrl(id) + '&created=1';
@@ -1343,7 +1502,7 @@ function eqPicker(selectId, addId, listId, list, onChange){
   const draw = () => { ul.innerHTML = list.map(id => `<li><span class="pl">${esc(eqName(id))}</span><button type="button" data-rm="${esc(id)}" aria-label="Remove ${esc(eqName(id))}">×</button></li>`).join(''); if(onChange) onChange(); };
   document.getElementById(addId).addEventListener('click', () => { if(sel.value && !list.includes(sel.value)){ list.push(sel.value); sel.value = ''; draw(); } });
   ul.addEventListener('click', e => { const b = e.target.closest('[data-rm]'); if(b){ list.splice(list.indexOf(b.dataset.rm), 1); draw(); } });
-  draw();
+  draw(); return draw;
 }
 
 /* ---------- Document requests ---------- */
@@ -1397,6 +1556,7 @@ function requestNewPage(){
       <label class="f wide"><span>Work activity *</span><textarea id="r-work" rows="3" maxlength="500"></textarea></label>
       <label class="f wide"><span>RAMS reference * <small>Demo only. File upload needs secure storage in the live system.</small></span><input id="r-rams" type="text" maxlength="60" autocomplete="off"></label>
     </div></div>
+    <div class="fgroup"><h3>Where the work is, on the drawing *</h3><div id="r-zone"></div></div>
     <div class="fgroup"><h3>When</h3><div class="fgrid">
       <label class="f"><span>Required from *</span><input id="r-start" type="datetime-local"></label>
       <label class="f"><span>Required until *</span><input id="r-end" type="datetime-local"></label>
@@ -1409,13 +1569,15 @@ function requestNewPage(){
   shell('requestnew', hero, main);
   const $ = id => document.getElementById(id), equip = [];
   if(ROLE === 'requester'){ $('r-company').value = MY_COMPANY; $('r-by').value = ME.name; }
-  eqPicker('r-eq','r-add','r-list',equip);
+  const eqDraw = eqPicker('r-eq','r-add','r-list',equip), zone = [];
+  zoneWidget($('r-zone'), zone, (s, added) => { if(added && s.eq && !equip.includes(s.eq)){ equip.push(s.eq); eqDraw(); } });
   $('rform').addEventListener('submit', e => {
     e.preventDefault();
     const err = [], need = (id, msg) => { if(!$(id).value.trim()) err.push(msg); };
     need('r-company','Choose the contractor.'); need('r-by','Enter the requesting person.'); need('r-contact','Enter a phone number or email.'); need('r-cp','Choose the proposed recipient.');
     need('r-doc','Choose the document requested.'); need('r-loc','Choose the work location.'); need('r-work','Describe the work activity.'); need('r-rams','Enter the RAMS reference.');
     if(!equip.length) err.push('Add at least one item of equipment.');
+    if(!zone.length) err.push('Tap the drawing where the work is.');
     const start = fromInput($('r-start').value), end = fromInput($('r-end').value);
     if(!start || !end) err.push('Enter when the document is required from and until.');
     else if(expiryMillis(end) <= expiryMillis(start)) err.push('The finish must be after the start.');
@@ -1424,7 +1586,7 @@ function requestNewPage(){
     if(err.length){ box.innerHTML = `<b>Before submitting:</b><ul>${err.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`; box.hidden = false; box.scrollIntoView({behavior:'smooth', block:'center'}); return; }
     const yr = new Date().getFullYear(), max = STATE.requests.map(r => +r.id.split('-')[2] || 0).reduce((a,b) => Math.max(a,b), 0);
     const id = `DR-${yr}-${String(max + 1).padStart(4,'0')}`, now = stamp(), company = $('r-company').value;
-    STATE.requests.unshift({id, status:'New', doc:$('r-doc').value, company, by:$('r-by').value.trim(), contact:$('r-contact').value.trim(), equip:[...equip], location:$('r-loc').value, work:$('r-work').value.trim(), rams:$('r-rams').value.trim(), cp:$('r-cp').value, start, end, notes:$('r-notes').value.trim(), comment:'', reply:'', overrides:[], docId:'', created:now, log:[[now, company, 'Request submitted']]});
+    STATE.requests.unshift({id, status:'New', doc:$('r-doc').value, company, by:$('r-by').value.trim(), contact:$('r-contact').value.trim(), equip:[...equip], location:$('r-loc').value, work:$('r-work').value.trim(), rams:$('r-rams').value.trim(), cp:$('r-cp').value, start, end, notes:$('r-notes').value.trim(), zone:[...zone], comment:'', reply:'', overrides:[], docId:'', created:now, log:[[now, company, 'Request submitted']]});
     if(!saveState()){ box.innerHTML = '<b>Could not save.</b> This browser is blocking storage, for example in a private window.'; box.hidden = false; return; }
     location.href = reqUrl(id) + '&created=1';
   });
@@ -1501,8 +1663,10 @@ function requestRecPage(){
   if(IS_LEAD && open && hard.length) side += overrideHtml(sigs, `${hard.length} programme ${hard.length === 1 ? 'conflict needs' : 'conflicts need'} a recorded decision.`);
   if(ROLE === 'requester' && r.company === MY_COMPANY && r.status === 'Information required') side += `<div class="panel"><h3>Reply to the AP office</h3><label class="f"><span>Your reply *</span><textarea id="crReply" rows="3" maxlength="500"></textarea></label><label class="f" style="margin-top:12px"><span>RAMS reference</span><input id="crRams" type="text" maxlength="60" value="${esc(r.rams)}"></label><p class="errors" id="crErr" hidden></p><button type="button" class="btn primary small" id="crSend" style="margin-top:12px">Send to AP office</button></div>`;
   side += `<div class="panel"><h3>Activity log</h3><ol class="log">${r.log.map(([t,w,m]) => `<li><time>${esc(shortStamp(t))}</time><span><b>${esc(w)}</b> · ${esc(m)}</span></li>`).join('')}</ol></div>`;
-  const main = `<section class="block"><div class="wrap"><div class="rec-grid"><div>${body}</div><aside class="side">${side}</aside></div><a class="back" href="${U('requests.html')}">← Back to document requests</a></div></section>`;
+  const zoneHtml = `<div class="panel zone-panel"><h3>Where the work is, with every potential infeed</h3><p class="hint">Selected on the drawing by the requester. The AP or SAP assesses these points; the SAP chooses the points of isolation and circuit main earths on the safety document.</p><div id="reqZone"></div></div>`;
+  const main = `<section class="block"><div class="wrap"><div class="rec-grid"><div>${body}${zoneHtml}</div><aside class="side">${side}</aside></div><a class="back" href="${U('requests.html')}">← Back to document requests</a></div></section>`;
   shell('requests', hero, main);
+  zoneWidget(document.getElementById('reqZone'), [...(r.zone || [])]);
   const rerun = () => location.replace(reqUrl(r.id));
   const $ = id => document.getElementById(id);
   const startBtn = $('rvStart');
@@ -2125,6 +2289,7 @@ function opNewPage(){
       <div class="f wide"><span>Requester's declarations *</span><ul class="checks cancel-checks">${ER_DECL.map(t => `<li><label><input type="checkbox" class="odecl"><span>${esc(t)}</span></label></li>`).join('')}</ul></div>`}
       <label class="f"><span>MOP or RAMS reference</span><input id="o-rams" type="text" maxlength="60"></label>
     </div></div>
+    ${kind === 'IR' ? '<div class="fgroup"><h3>Where the isolation is needed, on the drawing *</h3><div id="o-zone"></div></div>' : ''}
     <div class="fgroup"><h3>When</h3><div class="fgrid">
       <label class="f"><span>Required from *</span><input id="o-from" type="datetime-local"></label>
       <label class="f"><span>Required until *</span><input id="o-until" type="datetime-local"></label>
@@ -2137,7 +2302,8 @@ function opNewPage(){
   shell(`opnew${kind}`, hero, main);
   const $ = id => document.getElementById(id), equip = [];
   if(ROLE === 'requester') $('o-company').value = MY_COMPANY;
-  eqPicker('o-eq', 'o-add', 'o-list', equip);
+  const oDraw = eqPicker('o-eq', 'o-add', 'o-list', equip), zone = [];
+  if(kind === 'IR') zoneWidget($('o-zone'), zone, (s, added) => { if(added && s.eq && !equip.includes(s.eq)){ equip.push(s.eq); oDraw(); } });
   const pads = wireSigs($('oform'));
   $('oform').addEventListener('submit', e => {
     e.preventDefault();
@@ -2146,6 +2312,7 @@ function opNewPage(){
     if(kind === 'IR') need('o-effect', 'Describe the plant or supplies affected.');
     if(kind === 'ER'){ need('o-certs', 'Enter the test certificate references.'); if(![...document.querySelectorAll('.odecl')].every(c => c.checked)) err.push('Confirm every declaration.'); }
     if(!equip.length) err.push('Add at least one item of equipment.');
+    if(kind === 'IR' && !zone.length) err.push('Tap the drawing where the isolation is needed.');
     const from = fromInput($('o-from').value), until = fromInput($('o-until').value);
     if(!from || !until) err.push('Enter the times.'); else if(expiryMillis(until) <= expiryMillis(from)) err.push('The finish must be after the start.');
     const img = pads.request(); if(!img) err.push('Sign the request.');
@@ -2154,7 +2321,7 @@ function opNewPage(){
     const yr = new Date().getFullYear(), max = STATE.opRequests.map(o => +o.id.split('-')[2] || 0).reduce((a, b) => Math.max(a, b), 0);
     const id = `${kind}-${yr}-${String(max + 1).padStart(4, '0')}`, now = stamp(), company = $('o-company').value;
     STATE.opRequests.unshift({id, kind, status:'New', company, by:$('o-by').value.trim(), contact:$('o-contact').value.trim(), equip:[...equip], activity:$('o-act').value.trim(),
-      ...(kind === 'IR' ? {proposal:$('o-prop').value.trim(), effect:$('o-effect').value.trim()} : {certs:$('o-certs').value.trim(), decl:ER_DECL.map(() => true)}),
+      ...(kind === 'IR' ? {proposal:$('o-prop').value.trim(), effect:$('o-effect').value.trim(), zone:[...zone]} : {certs:$('o-certs').value.trim(), decl:ER_DECL.map(() => true)}),
       rams:$('o-rams').value.trim(), from, until, notes:$('o-notes').value.trim(), created:now, sigs:{request:mySig(img)}, log:[[now, ME.name, 'Request submitted']]});
     if(!saveState()){ box.innerHTML = '<b>Could not save.</b> This browser is blocking storage.'; box.hidden = false; return; }
     location.href = opUrl(id) + '&created=1';
@@ -2167,13 +2334,13 @@ function opSheet(o){
     <h4>1. Request</h4><div class="sh-line"><small>Company</small><b>${esc(o.company)}</b><small>Requested by</small><b>${esc(o.by)}</b></div>
     <h5>Equipment</h5><p class="sh-text">${esc(o.equip.map(eqName).join(', '))}</p>
     <h5>${o.kind === 'IR' ? 'Activity the isolation is for' : 'Reason for energisation'}</h5><p class="sh-text">${esc(o.activity)}</p>
-    ${o.kind === 'IR' ? `<h5>Proposed isolation</h5><p class="sh-text">${esc(o.proposal || '—')}</p><h5>Plant or supplies affected</h5><p class="sh-text">${esc(o.effect || '—')}</p>`
+    ${o.kind === 'IR' ? `<h5>Proposed isolation</h5><p class="sh-text">${esc(o.proposal || '—')}</p><h5>Plant or supplies affected</h5><p class="sh-text">${esc(o.effect || '—')}</p>${o.zone && o.zone.length ? `<h5>Selected on the drawing</h5><p class="sh-text">${esc(o.zone.map(secById).filter(Boolean).map(s => s.name).join('; '))}</p><h5>Potential infeeds to assess</h5><p class="sh-text">${esc(zoneLocks(o.zone).poi.join(', ') || '—')}</p>` : ''}`
       : `<h5>Test certificates</h5><p class="sh-text">${esc(o.certs || '—')}</p><h5>Declarations</h5><ul class="sh-prec">${ER_DECL.map((t, i) => `<li>${esc(t)}: <b>${(o.decl || [])[i] ? 'confirmed' : '—'}</b></li>`).join('')}</ul>`}
     <h5>MOP or RAMS</h5><p class="sh-text">${esc(o.rams || '—')}</p>
     ${signRow(S.request, 'Requester')}
     <h4>2. AP office review</h4><p class="sh-text">${o.review ? `${esc(personName(o.review.by))}: ${esc(o.review.comment || 'Review complete')}` : '—'}</p>${signRow(S.review, 'Reviewed by')}
     <h4>3. Approval</h4><p class="sh-text">${o.approval ? `${esc(o.approval.decision)} by ${esc(personName(o.approval.by))}${o.approval.comment ? `: ${esc(o.approval.comment)}` : ''}` : '—'}</p>${signRow(S.approve, 'Lead SAP / Control Engineer')}
-    <h4>4. ${o.kind === 'IR' ? 'Isolation carried out' : 'Energisation carried out'}</h4><p class="sh-text">${o.completion ? esc(o.completion.notes || 'Recorded') : '—'}</p>${signRow(S.complete, 'SAP')}
+    <h4>4. ${o.kind === 'IR' ? 'Isolation carried out' : 'Energisation carried out'}</h4>${o.kind === 'IR' && o.completion ? `<h5>Points of isolation</h5>${lockTable(o.completion.poi)}${(o.completion.cme || []).length ? `<h5>Circuit main earths</h5>${lockTable(o.completion.cme)}` : ''}` : ''}<p class="sh-text">${o.completion ? esc(o.completion.notes || 'Recorded') : '—'}</p>${signRow(S.complete, 'SAP')}
     <footer class="sh-foot"><span>${esc(o.id)} · ${K.name}</span><span>Page 1 of 1</span></footer></article></div>`;
 }
 function opRecPage(){
@@ -2202,7 +2369,8 @@ function opRecPage(){
     : `<div class="panel"><h3>Approval</h3><p>Waiting for the Lead SAP or Control Engineer.</p></div>`;
   if(o.status === 'Approved') act = IS_SAP ? `<div class="panel action" id="oDone"><h3>${o.kind === 'IR' ? 'Isolation carried out' : 'Energisation carried out'}</h3>
       ${o.kind === 'ER' && erBlock ? '<p class="notice-warn">A safety document on this equipment is now in force. It must be cancelled first.</p>' : ''}
-      <label class="f"><span>Record *</span><textarea id="oNote" rows="2" maxlength="400" placeholder="${o.kind === 'IR' ? 'Points of isolation and safety document reference' : 'Switching carried out'}"></textarea></label>${sigHtml('complete', 'SAP', ME.name)}<p class="errors" id="oErr" hidden></p>
+      ${o.kind === 'IR' && o.zone && o.zone.length ? (z => `<p class="hint">Select the points you isolated from the potential infeeds requested.</p><h5 class="zone-h">Points of isolation *</h5><ul class="checks cancel-checks">${z.poi.map(id => `<li><label><input type="checkbox" class="opoi" value="${id}"><span>${lockLine(id)}</span></label></li>`).join('')}</ul>${z.cme.length ? `<h5 class="zone-h">Circuit main earths, if applied</h5><ul class="checks cancel-checks">${z.cme.map(id => `<li><label><input type="checkbox" class="ocme" value="${id}"><span>${lockLine(id)}</span></label></li>`).join('')}</ul>` : ''}`)(zoneLocks(o.zone)) : ''}
+      <label class="f"><span>Record *</span><textarea id="oNote" rows="2" maxlength="400" placeholder="${o.kind === 'IR' ? 'Safety document reference and any other points' : 'Switching carried out'}"></textarea></label>${sigHtml('complete', 'SAP', ME.name)}<p class="errors" id="oErr" hidden></p>
       <button type="button" class="btn primary small" id="oComplete"${o.kind === 'ER' && erBlock ? ' disabled' : ''}>Record as carried out</button></div>` : `<div class="panel"><h3>Approved</h3><p>An SAP records when it has been carried out.</p></div>`;
   if(mine && o.status === 'Information required') act += `<div class="panel action"><h3>Reply to the AP office</h3><label class="f"><span>Your reply *</span><textarea id="oReply" rows="3" maxlength="400"></textarea></label><p class="errors" id="oErr2" hidden></p><button type="button" class="btn primary small" id="oSend" style="margin-top:10px">Send reply</button></div>`;
   if((mine || STAFF) && OP_OPEN.includes(o.status)) act += `<div class="panel"><button type="button" class="btn ghost small" id="oWithdraw">Withdraw request</button></div>`;
@@ -2210,11 +2378,12 @@ function opRecPage(){
     <nav class="crumbs"><a href="${U('index.html')}">Home</a><span>/</span><a href="${U(K.file)}">${K.plural}</a><span>/</span><span>${esc(o.id)}</span></nav>
     <div class="rec-head"><div><div class="rec-id">${esc(o.id)}</div><h1 style="font-size:clamp(26px,4vw,40px)">${esc(o.activity)}</h1></div>${chip(o.status)}</div>
     ${qs.get('created') ? `<p class="saved">${esc(o.id)} submitted to the AP office.</p>` : ''}</div></section>`;
-  const main = `<section class="block"><div class="wrap"><div class="rec-grid"><div><div class="doc-tools">${printLink(o.id)}</div>${opSheet(o)}</div>
+  const main = `<section class="block"><div class="wrap"><div class="rec-grid"><div><div class="doc-tools">${a4Button()}</div>${o.kind === 'IR' && o.zone && o.zone.length ? '<div class="panel zone-panel" style="margin:0 0 18px"><h3>Where the isolation is needed, with every potential infeed</h3><div id="opZone"></div></div>' : ''}${(A4_SHEET = {html:opSheet(o), title:`${o.id} · ${K.name}`}).html}</div>
     <aside class="side">${act}${progPanel}<div class="panel"><h3>Activity log</h3><ol class="log">${o.log.map(([t, w, m]) => `<li><time>${esc(shortStamp(t))}</time><span><b>${esc(w)}</b> · ${esc(m)}</span></li>`).join('')}</ol></div></aside></div>
     <a class="back" href="${U(K.file)}">← Back to ${K.plural.toLowerCase()}</a></div></section>`;
   shell(K.page, hero, main);
   const $ = id => document.getElementById(id), rerun = () => location.replace(opUrl(o.id)), pads = wireSigs();
+  if($('opZone')) zoneWidget($('opZone'), [...o.zone]);
   const fail = m => { const e = $('oErr'); e.textContent = m; e.hidden = false; };
   const save = () => { if(saveState()) rerun(); else fail('This browser is blocking storage.'); };
   if($('oStart')) $('oStart').addEventListener('click', () => { o.status = 'Under review'; o.log.push([stamp(), ME.name, 'Review started']); save(); });
@@ -2244,7 +2413,9 @@ function opRecPage(){
   if($('oComplete')) $('oComplete').addEventListener('click', () => {
     const note = $('oNote').value.trim(), img = pads.complete();
     if(!note || !img) return fail('Enter the record and sign.');
-    const now = stamp(); o.status = 'Completed'; o.completion = {by:ME.id, at:now, notes:note}; o.sigs.complete = mySig(img);
+    const ticked = cls => [...document.querySelectorAll(`.${cls}:checked`)].map(c => c.value), cpoi = ticked('opoi'), ccme = ticked('ocme');
+    if(document.querySelector('.opoi') && !cpoi.length) return fail('Select the points of isolation.');
+    const now = stamp(); o.status = 'Completed'; o.completion = {by:ME.id, at:now, notes:note, poi:cpoi, cme:ccme}; o.sigs.complete = mySig(img);
     Object.values(STATE.programmes).forEach(p => [...p.draft, ...p.published].forEach(a => { if(a.ref === o.id) a.status = 'Complete'; }));
     o.log.push([now, ME.name, `${o.kind === 'IR' ? 'Isolation' : 'Energisation'} carried out: ${note}`]); save();
   });
@@ -2257,7 +2428,8 @@ function printPage(){
   const id = new URLSearchParams(location.search).get('id') || '', hit = find(id), o = opById(id);
   const sheet = hit && DOC_SETS.includes(hit.set) ? docSheet(hit.r, hit.set) : o ? opSheet(o) : '<p>Record not found.</p>';
   document.title = `${id} · Controlink by Powertec`;
-  document.body.className = 'print-view';
+  document.body.className = 'print-view a4';
+  const fit = () => document.body.style.setProperty('--z', Math.min(1, (window.innerWidth - 32) / 794).toFixed(3)); fit(); window.addEventListener('resize', fit);
   document.body.innerHTML = `<div class="print-bar no-print"><button type="button" class="btn primary small" id="doPrint">Print</button><a class="btn ghost small" href="${hit ? recUrl(id) : o ? opUrl(id) : U('index.html')}">Back to the record</a><span>A4, portrait. Turn on background graphics if signatures do not show.</span></div>${sheet}`;
   document.getElementById('doPrint').addEventListener('click', () => window.print());
 }
