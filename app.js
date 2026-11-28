@@ -649,6 +649,31 @@ function drawingHTML(dw, o = {}){
   }).join('');
   return `<div class="dwgscroll"><div class="dwgbox" data-dw="${dw}" style="--dw:${D.view}px;--r:${D.r};aspect-ratio:${D.w}/${D.h}"><img src="${D.img}" alt="${esc(D.title)}" draggable="false">${circles}</div></div>`;
 }
+/* Two-finger pinch (and ctrl + wheel or trackpad pinch on a computer) to enlarge or reduce a drawing,
+   keeping the point between the fingers in place. Lock circles scale with the drawing. */
+function wireZoom(sc, box){
+  if(!sc || !box) return;
+  const D = DRAWINGS[box.dataset.dw];
+  const minW = () => sc.clientWidth, maxW = () => Math.max(D.view * 3, sc.clientWidth * 5);
+  const setW = (w, cx, cy) => {
+    const old = box.offsetWidth; w = Math.min(maxW(), Math.max(minW(), w)); if(Math.abs(w - old) < 0.5) return;
+    const br = box.getBoundingClientRect(), sr = sc.getBoundingClientRect(), k = w / old;
+    const px = cx + sr.left - br.left, py = cy + sr.top - br.top;
+    box.style.width = w + 'px';
+    sc.scrollLeft += px * (k - 1); sc.scrollTop += py * (k - 1);
+  };
+  let start = null;
+  const dist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  const mid = t => { const r = sc.getBoundingClientRect(); return [(t[0].clientX + t[1].clientX) / 2 - r.left, (t[0].clientY + t[1].clientY) / 2 - r.top]; };
+  sc.addEventListener('touchstart', e => { if(e.touches.length === 2){ start = {d:dist(e.touches) || 1, w:box.offsetWidth}; e.preventDefault(); } }, {passive:false});
+  sc.addEventListener('touchmove', e => { if(start && e.touches.length === 2){ e.preventDefault(); const [cx, cy] = mid(e.touches); setW(start.w * dist(e.touches) / start.d, cx, cy); } }, {passive:false});
+  sc.addEventListener('touchend', e => { if(e.touches.length < 2) start = null; });
+  sc.addEventListener('wheel', e => { if(!e.ctrlKey) return; e.preventDefault(); const r = sc.getBoundingClientRect(); setW(box.offsetWidth * Math.exp(-e.deltaY * 0.01), e.clientX - r.left, e.clientY - r.top); }, {passive:false});
+  const bar = document.createElement('div'); bar.className = 'zoombar';
+  bar.innerHTML = '<span>Pinch with two fingers to zoom</span><button type="button" data-z="out" aria-label="Reduce">−</button><button type="button" data-z="fit">Fit</button><button type="button" data-z="in" aria-label="Enlarge">+</button>';
+  sc.parentElement.insertBefore(bar, sc);
+  bar.addEventListener('click', ev => { const z = ev.target.dataset.z; if(!z) return; setW(z === 'fit' ? minW() : box.offsetWidth * (z === 'in' ? 1.4 : 1 / 1.4), sc.clientWidth / 2, sc.clientHeight / 2); });
+}
 function scrollToLocks(sc, box, ids){
   const pts = DATA.keys.filter(k => ids.includes(k.id)); if(!pts.length) return;
   const D = DRAWINGS[pts[0].dw];
@@ -670,6 +695,7 @@ function schematic(){
     <div class="dwgs">${Object.keys(DRAWINGS).map(fig).join('')}</div>
   </div></section>`;
   shell('schematic', hero, main);
+  document.querySelectorAll('.dwgbox').forEach(box => wireZoom(box.parentElement, box));
   document.querySelectorAll('.dwgbox').forEach(box => box.addEventListener('click', e => { const b = e.target.closest('.lk'); if(!b) return; const k = DATA.keys.find(x => x.id === b.dataset.lock); location.href = recUrl(k.doc || k.id); }));
   if(hk) requestAnimationFrame(() => { const box = document.querySelector(`.dwgbox[data-dw="${hk.dw}"]`); box.closest('.dwg').scrollIntoView({block:'start'}); scrollToLocks(box.parentElement, box, [hk.id]); });
 }
@@ -893,6 +919,7 @@ function newDoc(){
     picker.hidden = false; document.body.style.overflow = 'hidden';
     const count = () => { picker.querySelector('#pickCount').textContent = `${arr.length} selected`; }; count();
     const body = picker.querySelector('#pickBody');
+    wireZoom(body, body.querySelector('.dwgbox'));
     requestAnimationFrame(() => scrollToLocks(body, body.querySelector('.dwgbox'), p.ids));
     body.addEventListener('click', e => {
       const b = e.target.closest('.lk'); if(!b) return;

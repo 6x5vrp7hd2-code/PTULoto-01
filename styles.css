@@ -1463,3 +1463,10 @@ body.print-view .sheet{box-shadow:0 1px 6px rgba(0,0,0,.15);min-height:277mm}
 .hero.home .home-presence{animation-delay:8.6s!important}
 @media(prefers-reduced-motion:reduce){.hero.home .flip-inner{animation:none!important}.hero.home .face-a{display:none}.hero.home .face-c{opacity:1!important;visibility:visible}.hero.home .flip-back{display:none}}
 .signin .ctl-mark{width:72px!important}.signin .ctl-word{font-size:36px!important}.signin .ctl-intro{align-items:center}
+/* Pinch zoom on drawings */
+.dwgscroll,.pbody{touch-action:pan-x pan-y}
+.zoombar{display:flex;align-items:center;justify-content:flex-end;gap:6px;padding:6px 0;font-size:12px;color:var(--muted)}
+.zoombar span{margin-right:auto}
+.zoombar button{min-width:38px;height:34px;padding:0 10px;border-radius:4px;border:1px solid rgba(255,255,255,.18);background:rgba(11,16,22,.7);color:var(--text);font:700 15px var(--body);cursor:pointer}
+.picker .zoombar{padding:6px 12px;background:var(--bg,#0D0F12)}
+.dwgs,.dwg,.dwgscroll,.pbody{min-width:0;max-width:100%}.dwgscroll{width:100%}
