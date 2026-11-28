@@ -330,10 +330,12 @@ function home(){
   const hero = `
   <section class="hero home"><div class="wrap">
     <div class="flip" aria-label="Controlink by Powertec"><div class="flip-inner">
-      <div class="flip-face flip-front home-brand-intro"><img src="logo-stack.png" alt="Powertec" class="home-brand-logo"><div class="home-brand-services">UTILITIES <span>|</span> CRITICAL INFRASTRUCTURE <span>|</span> TRAINING</div></div>
-      <div class="flip-face flip-back"><div class="ctl-intro">${CTL_LOCKUP}</div></div>
+      <div class="flip-face flip-front">
+        <div class="face-a home-brand-intro"><img src="logo-stack.png" alt="Powertec" class="home-brand-logo"><div class="home-brand-services">UTILITIES <span>|</span> CRITICAL INFRASTRUCTURE <span>|</span> TRAINING</div></div>
+        <div class="face-c greet"><button type="button" class="avatar xl" id="myPhoto" title="Add or change your photograph">${avatar(ME.id)}</button><div><span class="greet-hi">${greeting()},</span><b>${esc(shortName(ME))}</b><small>${esc(roleName())}</small><span class="greet-welcome">Welcome to Controlink</span></div></div>
+      </div>
+      <div class="flip-face flip-back">${CTL_LOCKUP}</div>
     </div></div>
-    <div class="greet"><button type="button" class="avatar xl" id="myPhoto" title="Add or change your photograph">${avatar(ME.id)}</button><div><span class="greet-hi">${greeting()},</span><b>${esc(shortName(ME))}</b><small>${esc(roleName())}</small></div></div>
     <div class="home-expiry-position">${expiryAlert()}${clearanceAlert()}</div>
     <div class="home-presence">${presencePanel()}</div>
   </div></section>`;
@@ -2278,12 +2280,11 @@ function firstAidPage(){
 }
 
 /* ---------- Controlink identity, greeting, photographs and who is on ---------- */
-const CTL_MARK = `<svg class="ctl-mark" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="ctlg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFB070"/><stop offset=".55" stop-color="#F58220"/><stop offset="1" stop-color="#D9621A"/></linearGradient></defs>
-  <path class="ctl-shackle" d="M19 30V20a13 13 0 0 1 26 0v10" fill="none" stroke="url(#ctlg)" stroke-width="5.5" stroke-linecap="round"/>
-  <rect class="ctl-body" x="11" y="28" width="42" height="30" rx="7" fill="url(#ctlg)"/>
-  <circle cx="32" cy="40" r="4.2" fill="#1E1E1E"/><path d="M30.2 42.5h3.6l1 8h-5.6z" fill="#1E1E1E"/>
-  <rect class="ctl-link" x="38" y="2" width="22" height="13" rx="6.5" transform="rotate(35 49 8.5)" fill="none" stroke="#F2F2F2" stroke-width="3.5"/></svg>`;
-const CTL_LOCKUP = `<span class="ctl-lockup">${CTL_MARK}<span class="ctl-word"><b>control</b><i>link</i></span></span><span class="ctl-by">by Powertec</span>`;
+const CTL_MARK = `<svg class="ctl-mark" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="ctlg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFB070"/><stop offset=".5" stop-color="#F58220"/><stop offset="1" stop-color="#D9621A"/></linearGradient></defs>
+  <path class="ctl-ring" d="M78.3 30.5A36 36 0 1 1 64 17.6" fill="none" stroke="url(#ctlg)" stroke-width="9" stroke-linecap="round"/>
+  <path class="ctl-tip" d="M58 6.5l21 8.5-17.5 14z" fill="url(#ctlg)"/>
+  <path class="ctl-key" d="M50 33a9.5 9.5 0 0 1 5.2 17.4l3.3 16.6h-17l3.3-16.6A9.5 9.5 0 0 1 50 33z" fill="url(#ctlg)"/></svg>`;
+const CTL_LOCKUP = `<span class="ctl-lockup">${CTL_MARK}<span class="ctl-word">controlink</span><span class="ctl-by">by powertec</span></span>`;
 const shortName = p => String((p || {}).name || '').replace(/\s*\(placeholder\)/i, '');
 const greeting = () => { const h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'; };
 const PHOTO_KEY = 'ctl-photos-v15';
