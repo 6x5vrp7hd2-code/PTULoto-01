@@ -1421,3 +1421,21 @@ body.print-view .sheet{box-shadow:0 1px 6px rgba(0,0,0,.15);min-height:277mm}
 .rolebar-who{display:flex;align-items:center;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:auto}
 .rolebar-who b{font-weight:600}
 @media(max-width:600px){.rolebar-tag,.rolebar-who em{display:none}}
+
+/* Version 15.1: Powertec brand flips round to Controlink, greeting beneath */
+.hero.home .flip{perspective:1400px;width:100%;display:flex;justify-content:center;margin:8px 0 0}
+.hero.home .flip-inner{position:relative;display:grid;place-items:center;transform-style:preserve-3d;animation:ctl-flip 1.1s 3.5s cubic-bezier(.45,.05,.25,1) forwards}
+.hero.home .flip-face{grid-area:1/1;-webkit-backface-visibility:hidden;backface-visibility:hidden;margin:0;display:flex;flex-direction:column;align-items:center}
+.hero.home .flip-back{transform:rotateY(180deg)}
+.hero.home .flip-back .ctl-intro{margin:0;align-items:center;opacity:1;animation:none}
+.hero.home .flip-back .ctl-by{margin-left:0}
+.hero.home .flip-back .ctl-word{font-size:clamp(40px,8vw,64px);opacity:1;animation:none}
+.hero.home .flip-back .ctl-mark{width:clamp(52px,9vw,72px)}
+.hero.home .flip-back .ctl-by{opacity:1;animation:none;font-size:12px}
+.hero.home .flip-back .ctl-link{opacity:1;animation:none}
+.hero.home .flip-back .ctl-shackle{stroke-dasharray:70;stroke-dashoffset:70;animation:ctl-draw .9s 4.4s ease-out forwards}
+@keyframes ctl-flip{to{transform:rotateY(180deg)}}
+.hero.home .greet{justify-content:center;margin:36px auto 0;animation-delay:4.9s;text-align:left}
+.hero.home .home-expiry-position{animation-delay:5.6s!important;margin-left:auto!important;margin-right:auto!important}
+.hero.home .home-presence{animation-delay:6s;margin-left:auto;margin-right:auto}
+@media(prefers-reduced-motion:reduce){.hero.home .flip-inner{animation:none}.hero.home .flip-front{display:none}.hero.home .flip-back{transform:none}.hero.home .flip-back .ctl-shackle{animation:none;stroke-dashoffset:0}}

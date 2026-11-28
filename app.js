@@ -329,16 +329,10 @@ function drawExpired(){
 function home(){
   const hero = `
   <section class="hero home"><div class="wrap">
-    <div class="home-brand-intro" aria-label="Powertec Utilities, Critical Infrastructure and Training">
-      <img src="logo-stack.png" alt="Powertec" class="home-brand-logo">
-      <div class="home-brand-services">UTILITIES <span>|</span> CRITICAL INFRASTRUCTURE <span>|</span> TRAINING</div>
-    </div>
-    <div class="home-system-title">
-      <div class="kicker">System and process platform</div>
-      <h1 class="mega">Isolation &amp;<br>Safety Document Control</h1>
-      <p class="lead">Keys, locks, lockout boxes and safety documents for the AP office, kept in one record.</p>
-    </div>
-    <div class="ctl-intro" aria-label="Controlink by Powertec">${CTL_LOCKUP}</div>
+    <div class="flip" aria-label="Controlink by Powertec"><div class="flip-inner">
+      <div class="flip-face flip-front home-brand-intro"><img src="logo-stack.png" alt="Powertec" class="home-brand-logo"><div class="home-brand-services">UTILITIES <span>|</span> CRITICAL INFRASTRUCTURE <span>|</span> TRAINING</div></div>
+      <div class="flip-face flip-back"><div class="ctl-intro">${CTL_LOCKUP}</div></div>
+    </div></div>
     <div class="greet"><button type="button" class="avatar xl" id="myPhoto" title="Add or change your photograph">${avatar(ME.id)}</button><div><span class="greet-hi">${greeting()},</span><b>${esc(shortName(ME))}</b><small>${esc(roleName())}</small></div></div>
     <div class="home-expiry-position">${expiryAlert()}${clearanceAlert()}</div>
     <div class="home-presence">${presencePanel()}</div>
