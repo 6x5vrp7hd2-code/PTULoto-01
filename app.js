@@ -2326,10 +2326,7 @@ function firstAidPage(){
 }
 
 /* ---------- Controlink identity, greeting, photographs and who is on ---------- */
-const CTL_MARK = `<svg class="ctl-mark" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="ctlg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFB070"/><stop offset=".5" stop-color="#F58220"/><stop offset="1" stop-color="#D9621A"/></linearGradient></defs>
-  <path class="ctl-ring" d="M78.3 30.5A36 36 0 1 1 64 17.6" fill="none" stroke="url(#ctlg)" stroke-width="9" stroke-linecap="round"/>
-  <path class="ctl-tip" d="M58 6.5l21 8.5-17.5 14z" fill="url(#ctlg)"/>
-  <path class="ctl-key" d="M50 33a9.5 9.5 0 0 1 5.2 17.4l3.3 16.6h-17l3.3-16.6A9.5 9.5 0 0 1 50 33z" fill="url(#ctlg)"/></svg>`;
+const CTL_MARK = `<span class="ctl-mark" aria-hidden="true"><img src="mark.png" alt=""><svg class="ctl-key" viewBox="0 0 24 32"><path d="M12 2a8 8 0 0 1 4.4 14.7l2.8 13.3H4.8l2.8-13.3A8 8 0 0 1 12 2z" fill="#F2F2F2"/></svg></span>`;
 const CTL_LOCKUP = `<span class="ctl-lockup">${CTL_MARK}<span class="ctl-word">controlink</span><span class="ctl-by">by powertec</span></span>`;
 const shortName = p => String((p || {}).name || '').replace(/\s*\(placeholder\)/i, '');
 const greeting = () => { const h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'; };

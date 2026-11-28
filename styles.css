@@ -1483,3 +1483,8 @@ body.print-view .sheet{box-shadow:0 1px 6px rgba(0,0,0,.15);min-height:277mm}
 .checks input:checked + span{color:var(--text)!important;text-decoration:none!important}
 .checks label:has(input:checked){border-color:var(--orange)!important;background:rgba(245,130,32,.10)!important}
 .app-err{position:fixed;left:12px;right:12px;bottom:70px;z-index:200;background:#3a1418;color:#ffd7da;border-left:3px solid #ff6c7a;padding:10px 12px;font-size:13px;border-radius:4px}
+
+/* 15.3 brand option 14: Powertec swoosh with keyhole */
+.ctl-mark{position:relative;display:inline-block;line-height:0}
+.ctl-mark img{width:100%;height:auto;display:block}
+.ctl-mark .ctl-key{position:absolute;left:28.7%;top:29.4%;width:37%;height:auto}
