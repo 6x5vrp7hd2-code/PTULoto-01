@@ -148,9 +148,9 @@ const ROOT = document.body.dataset.root || '';
 const U = path => ROOT + path;
 const PAGES = {
   keys:{file:'keys.html',title:'Key tracker',code:'H · L',blurb:'Every dedicated safety lock: blue HV locks and yellow LV locks, their numbered hooks, and where each key is now.',
-    cols:[['id','Lock no.'],['sys','System'],['board','Plant'],['point','Point of isolation'],['status','Status'],['where','Key location']]},
+    cols:[['doc','Document no.'],['id','Lock no.'],['sys','System'],['board','Plant'],['point','Point of isolation'],['status','Status'],['where','Key location']]},
   info:{file:'info.html',title:'Information tracker',code:'LB',blurb:'Lockout boxes LB01 to LB50, each locked with its own red box lock of the same number, and the keys and green CP locks on it.',
-    cols:[['id','Box and red lock'],['status','Status'],['doc','Safety document'],['keysN','Keys inside'],['plocksN','Green CP locks'],['issued','Issued']]},
+    cols:[['doc','Document no.'],['id','Box and red lock'],['status','Status'],['keysN','Keys inside'],['plocksN','Green CP locks'],['issued','Issued']]},
   hvptw:{file:'hvptw.html',title:'HV permit to work tracker',code:'HV PTW',blurb:'High voltage permits to work, with their blue HV locks and lockout boxes.',
     cols:[['id','HV PTW no.'],['status','Status'],['work','Work'],['loc','Location'],['cp','Competent person'],['box','Box']]},
   lvptw:{file:'lvptw.html',title:'LV permit to work tracker',code:'LV PTW',blurb:'Low voltage permits to work, with their yellow LV locks and lockout boxes.',
@@ -160,7 +160,7 @@ const PAGES = {
   loa:{file:'loa.html',title:'Limitation of access tracker',code:'LOA',blurb:'Areas with restricted access, who holds the limitation, and its boundaries.',
     cols:[['id','LOA no.'],['status','Status'],['area','Area'],['holder','Holder'],['expiry','Expires']]},
   cp:{file:'cp.html',title:'CP register',code:'CP',blurb:'Competent persons CP1 to CP50, each issued a green personal lock CP01 to CP50.',
-    cols:[['id','Green lock'],['name','Name'],['company','Company'],['phone','Phone'],['onbox','Lock on box'],['status','Status']]},
+    cols:[['cpdoc','Document no.'],['id','Green lock'],['name','Name'],['company','Company'],['phone','Phone'],['onbox','Lock on box'],['status','Status']]},
   ap:{file:'ap.html',title:'AP register',code:'AP',blurb:'Authorised and senior authorised persons who issue and cancel safety documents.',
     cols:[['id','AP no.'],['name','Name'],['role','Role'],['auth','Authorised for'],['company','Company'],['phone','Phone'],['status','Status']]}
 };
@@ -337,15 +337,27 @@ function drawExpired(){
 
 /* ---------- Home ---------- */
 function home(){
+  let seen = false; try { seen = sessionStorage.getItem('ctl-intro') === '1'; sessionStorage.setItem('ctl-intro', '1'); } catch(_){}
+  const docs = allDocs(), live = docs.filter(d => HOLDING.includes(d.status)).length, pending = docs.filter(d => d.status === 'Pending issue').length;
+  const openReq = STATE.requests.filter(r => OPEN_STATUSES.includes(r.status) && (ROLE !== 'requester' || r.company === MY_COMPANY)).length;
+  const openOp = STATE.opRequests.filter(o => OP_OPEN.includes(o.status) && (ROLE !== 'requester' || o.company === MY_COMPANY)).length;
+  const stat = (href, n, label, hot) => `<a class="wel-stat${hot && n ? ' hot' : ''}" href="${U(href)}"><b>${n}</b><span>${label}</span></a>`;
+  const primary = ROLE === 'requester' ? `<a class="btn primary" href="${U('request-new.html')}">New document request ${I.arrow}</a><a class="btn ghost" href="${U('op-request-new.html')}?kind=IR">New isolation request</a>`
+    : `<a class="btn primary" href="${U('requests.html')}">Review requests ${I.arrow}</a>${STAFF ? `<a class="btn ghost" href="${U('new.html')}">New safety document</a>` : ''}`;
   const hero = `
   <section class="hero home"><div class="wrap">
-    <div class="flip" aria-label="Controlink by Powertec"><div class="flip-inner">
-      <div class="flip-face flip-front">
-        <div class="face-a home-brand-intro"><img src="logo-stack.png" alt="Powertec" class="home-brand-logo"><div class="home-brand-services">UTILITIES <span>|</span> CRITICAL INFRASTRUCTURE <span>|</span> TRAINING</div></div>
-        <div class="face-c greet"><button type="button" class="avatar xl" id="myPhoto" title="Add or change your photograph">${avatar(ME.id)}</button><div><span class="greet-hi">${greeting()},</span><b>${esc(shortName(ME))}</b><small>${esc(roleName())}</small><span class="greet-welcome">Welcome to Controlink</span></div></div>
+    <div class="intro${seen ? ' quick' : ''}" aria-label="Controlink by Powertec">
+      <div class="intro-face i-pt" aria-hidden="true"><img src="logo-stack.png" alt="" class="i-pt-logo"><div class="i-pt-services">UTILITIES <span>|</span> CRITICAL INFRASTRUCTURE <span>|</span> TRAINING</div></div>
+      <div class="intro-face i-ctl" aria-hidden="true">${CTL_LOCKUP}</div>
+      <div class="intro-face i-wel">
+        <div class="wel-brand">${CTL_MARK}<span>controlink <small>by powertec</small></span></div>
+        <div class="wel-main"><button type="button" class="avatar wel-photo" id="myPhoto" title="Add or change your photograph">${avatar(ME.id)}</button>
+          <div class="wel-text"><span class="wel-hi">${greeting()},</span><h1 class="wel-name">${esc(shortName(ME))}</h1><span class="wel-role">${esc(roleName())}</span></div></div>
+        <p class="wel-line">Welcome to Controlink</p>
+        <div class="wel-stats">${stat('registers.html', live, 'Documents in force')}${STAFF ? stat('registers.html', pending, 'Prepared, awaiting issue', true) : ''}${stat('requests.html', openReq, ROLE === 'requester' ? 'Your open document requests' : 'Document requests open', true)}${stat('isolation-requests.html', openOp, ROLE === 'requester' ? 'Your open isolation and energisation requests' : 'Isolation and energisation requests open', true)}</div>
+        <div class="wel-actions">${primary}<a class="btn ghost" href="${U('programme.html')}">Today's programme</a></div>
       </div>
-      <div class="flip-face flip-back">${CTL_LOCKUP}</div>
-    </div></div>
+    </div>
     <div class="home-expiry-position">${expiryAlert()}${clearanceAlert()}</div>
     <div class="home-presence">${presencePanel()}</div>
   </div></section>`;
@@ -433,7 +445,9 @@ function cell(r, key, set){
     case 'box': return r.box ? pill(r.box) : '—';
     case 'onbox': { const b = cpLockBoxes(r.id); return b.length ? b.map(x => pill(x.id)).join(' ') : 'Free'; }
     case 'phone': return r.phone ? mono(r.phone) : '<span class="missing-contact">Not recorded</span>';
-    case 'doc': case 'issued': case 'expiry': return r[key] ? mono(r[key]) : '—';
+    case 'doc': return r.doc ? link(r.doc) : '<span class="nodoc">Not in use</span>';
+    case 'cpdoc': { const d = docsOfCp(r.id).filter(x => HOLDING.includes(x.status) || x.status === 'Pending issue'); return d.length ? d.map(x => link(x.id)).join(' ') : '<span class="nodoc">None</span>'; }
+    case 'issued': case 'expiry': return r[key] ? mono(r[key]) : '—';
     default: return esc(r[key]) || '—';
   }
 }
@@ -493,41 +507,45 @@ const FIND = {
   ap:[['Name','',r => r.name],['AP number','',r => r.id],['Company','',r => r.company]]
 };
 const norm = v => String(v || '').toLowerCase().replace(/[\s-]+/g,'');
-function finderHtml(id, fields, statuses, total, what){
+function finderHtml(id, fields, statuses, total, what, rows){
+  const count = st => rows ? rows.filter(r => r.status === st).length : '';
   return `<form class="finder" id="${id}" role="search" autocomplete="off">
-    <p class="finder-help">${total} records in the ${what}. Type to filter.</p>
-    <div class="finder-fields">${fields.map((f,i) => `<label class="f"><span>${f[0]}</span><input id="${id}-${i}" type="search" placeholder="${esc(f[1])}" enterkeyhint="search"></label>`).join('')}
-      ${statuses ? `<label class="f"><span>Status</span><select id="${id}-st">${opts(statuses,'Any status')}</select></label>` : ''}</div>
-    <div class="finder-actions"><button type="submit" class="btn primary sm">Search</button><button type="button" class="btn ghost sm" data-clear>Clear</button></div>
+    <label class="finder-q"><span class="sr">Search the ${esc(what)}</span><input id="${id}-q" type="search" placeholder="Search ${esc(fields.map(f => f[0].toLowerCase()).slice(0, 3).join(', '))}…" enterkeyhint="search"><button type="button" class="finder-x" data-clear aria-label="Clear the search">×</button></label>
+    ${statuses ? `<div class="qf" role="group" aria-label="Filter by status"><button type="button" class="on" data-qf="">All <b>${total}</b></button>${statuses.map(st => `<button type="button" data-qf="${esc(st)}">${esc(st)} <b>${count(st)}</b></button>`).join('')}</div><select id="${id}-st" hidden>${opts(statuses,'Any status')}</select>` : ''}
+    <details class="finder-more"><summary>Search by field</summary><div class="finder-fields">${fields.map((f,i) => `<label class="f"><span>${f[0]}</span><input id="${id}-${i}" type="search" placeholder="${esc(f[1])}" enterkeyhint="search"></label>`).join('')}</div></details>
+    <button type="submit" hidden>Search</button>
   </form>`;
 }
 function wireFinder(id, fields, rows, onResult, extra = () => false, extraMatch = () => true){
   const form = document.getElementById(id), st = document.getElementById(`${id}-st`);
-  const inputs = fields.map((_,i) => document.getElementById(`${id}-${i}`));
-  let all = false;
+  const inputs = fields.map((_,i) => document.getElementById(`${id}-${i}`)), q = document.getElementById(`${id}-q`);
+  const pills = [...form.querySelectorAll('[data-qf]')];
+  const markPills = () => pills.forEach(b => b.classList.toggle('on', b.dataset.qf === (st ? st.value : '')));
   const run = () => {
-    const vals = inputs.map(x => norm(x.value)), status = st ? st.value : '';
-    const any = all || vals.some(Boolean) || status || extra();
-    if(!any){ onResult(rows.filter(extraMatch)); return; }
-    onResult(rows.filter(r => (!status || r.status === status) && extraMatch(r) && fields.every((f,i) => !vals[i] || norm(f[2](r)).includes(vals[i]))));
+    const vals = inputs.map(x => norm(x.value)), status = st ? st.value : '', qv = norm(q ? q.value : '');
+    markPills();
+    onResult(rows.filter(r => (!status || r.status === status) && extraMatch(r) && (!qv || fields.some(f => norm(f[2](r)).includes(qv))) && fields.every((f,i) => !vals[i] || norm(f[2](r)).includes(vals[i]))));
   };
-  form.addEventListener('submit', e => { e.preventDefault(); all = false; run(); });
-  inputs.forEach(x => x.addEventListener('input', () => { all = false; run(); }));
+  form.addEventListener('submit', e => { e.preventDefault(); run(); if(document.activeElement) document.activeElement.blur(); });
+  [q, ...inputs].filter(Boolean).forEach(x => x.addEventListener('input', run));
   if(st) st.addEventListener('change', run);
-  form.querySelector('[data-clear]').addEventListener('click', () => { all = false; inputs.forEach(x => x.value = ''); if(st) st.value = ''; run(); });
+  pills.forEach(b => b.addEventListener('click', () => { st.value = b.dataset.qf; run(); }));
+  form.querySelector('[data-clear]').addEventListener('click', () => { [q, ...inputs].filter(Boolean).forEach(x => x.value = ''); if(st) st.value = ''; run(); });
   const qs = new URLSearchParams(location.search);
   if(st && qs.get('status') && [...st.options].some(o => o.value === qs.get('status'))) st.value = qs.get('status');
-  if(qs.get('q')) inputs[0].value = qs.get('q');
+  if(qs.get('q') && q) q.value = qs.get('q');
   return run;
 }
 function tracker(key){
-  const p = PAGES[key], rows = DATA[key], fields = FIND[key];
+  const p = PAGES[key], fields = FIND[key];
+  const inUse = r => key === 'cp' ? docsOfCp(r.id).some(x => HOLDING.includes(x.status) || x.status === 'Pending issue') : Boolean(r.doc);
+  const rows = ['keys','info','cp'].includes(key) ? [...DATA[key].filter(inUse), ...DATA[key].filter(r => !inUse(r))] : DATA[key];
   const statuses = [...new Set(rows.map(r => r.status))];
   const newType = CAN_REVIEW ? {hvptw:'HVPTW', lvptw:'LVPTW', sft:'SFT', loa:'LOA'}[key] : '';
   const hero = pageHero(crumbs(`<span>${p.title}</span>`), p.code === 'CP' || p.code === 'AP' ? 'Register' : 'Tracker', p.title, p.blurb, newType ? `<div class="cta" style="margin-top:22px"><a class="btn primary" href="${U('new.html')}?type=${newType}">New ${DOC_NAME[key]}</a></div>` : '');
   const main = `<section class="block"><div class="wrap">
     ${key === 'keys' ? keyCascade() : ''}
-    ${finderHtml('find', fields, statuses, rows.length, p.title)}
+    ${finderHtml('find', fields, statuses, rows.length, p.title, rows)}
     ${key === 'cp' || key === 'ap' ? `<p class="finder-note">Authorisations, training records and ID06 details are held in the <a class="plink txt" href="${U('staff.html')}">staff credentials back office</a>.</p>` : ''}
     <div id="results" hidden><div class="count" id="count"></div>
     <div class="tablebox compact"><table>
@@ -562,7 +580,7 @@ function staffPage(){
   const fields = [['Name','',r => r.name],['Company','',r => r.company],['AP number or green lock','e.g. CP07',r => r.id],['ID06 card','',r => r.id06]];
   const hero = pageHero(crumbs('<span>Staff credentials</span>'), 'Back office', 'Staff credentials', 'Authorisations, training and identification for authorised persons and competent persons.');
   const main = `<section class="block"><div class="wrap">
-    ${finderHtml('find', fields, [...new Set(people.map(r => r.status))], people.length, 'staff credentials')}
+    ${finderHtml('find', fields, [...new Set(people.map(r => r.status))], people.length, 'staff credentials', people)}
     <div id="results" hidden><div class="count" id="count"></div><div class="cred-list" id="rows"></div></div>
     ${dcPhoto('staff')}
   </div></section>`;
