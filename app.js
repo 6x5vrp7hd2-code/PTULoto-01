@@ -634,7 +634,7 @@ function record(){
   if(DOC_SETS.includes(set)){
     title = set === 'loa' ? r.area : r.work;
     const facts = [set === 'loa' ? '' : `Box ${r.box ? link(r.box) : '—'}`, `${set === 'loa' ? 'Recipient' : 'CP'} ${cpLink(recipientId(r))}`, r.request ? `Request ${reqLink(r.request)}` : '', r.xref ? `Cross-ref ${link(r.xref)}` : ''].filter(Boolean);
-    body = `<p class="doc-facts">${facts.join('<span>·</span>')}</p>${docActions(r, set)}<div class="doc-tools">${a4Button()}<a class="btn ghost small" href="${U('firstaid.html')}">First aid</a></div>${(A4_SHEET = {html:docSheet(r, set), title:`${r.id} · ${DOC_TITLE[set]}`}).html}`;
+    body = `<p class="doc-facts">${facts.join('<span>·</span>')}</p>${docActions(r, set)}<div class="doc-tools">${a4Button()}${STAFF && r.status !== 'Cancelled' ? '<button type="button" class="btn ghost small" id="langOpen">Language assistance</button>' : ''}<a class="btn ghost small" href="${U('firstaid.html')}">First aid</a></div>${(r.langSessions || []).length ? `<p class="saved">Language assistance used: ${r.langSessions.map(x => `${esc(x.name)}, ${esc(shortStampFull(x.at))}${x.confirmed ? ', understanding confirmed' : ''}`).join('; ')}.</p>` : ''}${(A4_SHEET = {html:docSheet(r, set), title:`${r.id} · ${DOC_TITLE[set]}`}).html}`;
     side = cpPanel(recipientId(r), set === 'loa' ? 'Recipient' : 'Competent person') + logPanel(r.id);
   }
   if(set === 'cp'){
@@ -835,6 +835,167 @@ function zoneWidget(el, sel, onChange){
   draw();
 }
 /* ---------- A4 view: the document exactly as it prints ---------- */
+/* ---------- Language assistance ----------
+   Translates the safety document into the recipient's language and lets the recipient and the AP speak to each
+   other through the phone. English stays the legal document; the translation is an aid. Demonstration: text is
+   machine translated by the free MyMemory service, which is called straight from the browser. Set TR_EMAIL to an
+   email address to raise its daily allowance from about 5,000 to 50,000 characters. The live system would use a
+   paid service through Powertec's own server, with checked translations of the standard wording. */
+const TR_EMAIL = '';
+const LANGS = [
+  ['pl','Polish','Polski','pl-PL'],['ro','Romanian','Română','ro-RO'],['lt','Lithuanian','Lietuvių','lt-LT'],['lv','Latvian','Latviešu','lv-LV'],
+  ['et','Estonian','Eesti','et-EE'],['bg','Bulgarian','Български','bg-BG'],['cs','Czech','Čeština','cs-CZ'],['sk','Slovak','Slovenčina','sk-SK'],
+  ['hu','Hungarian','Magyar','hu-HU'],['hr','Croatian','Hrvatski','hr-HR'],['sr','Serbian','Српски','sr-RS'],['sl','Slovenian','Slovenščina','sl-SI'],
+  ['uk','Ukrainian','Українська','uk-UA'],['ru','Russian','Русский','ru-RU'],['el','Greek','Ελληνικά','el-GR'],['tr','Turkish','Türkçe','tr-TR'],
+  ['pt','Portuguese','Português','pt-PT'],['es','Spanish','Español','es-ES'],['it','Italian','Italiano','it-IT'],['fr','French','Français','fr-FR'],
+  ['de','German','Deutsch','de-DE'],['nl','Dutch','Nederlands','nl-NL'],['sv','Swedish','Svenska','sv-SE'],['da','Danish','Dansk','da-DK'],
+  ['no','Norwegian','Norsk','nb-NO'],['fi','Finnish','Suomi','fi-FI'],['ga','Irish','Gaeilge','ga-IE'],['sq','Albanian','Shqip','sq-AL'],
+  ['ar','Arabic','العربية','ar-SA'],['ur','Urdu','اردو','ur-PK'],['hi','Hindi','हिन्दी','hi-IN'],['pa','Punjabi','ਪੰਜਾਬੀ','pa-IN'],
+  ['bn','Bengali','বাংলা','bn-IN'],['ta','Tamil','தமிழ்','ta-IN'],['tl','Filipino','Filipino','fil-PH'],['zh-CN','Chinese','中文','zh-CN'],
+  ['vi','Vietnamese','Tiếng Việt','vi-VN'],['ne','Nepali','नेपाली','ne-NP'],['fa','Persian','فارسی','fa-IR'],['ps','Pashto','پښتو','ps-AF']];
+const RTL = ['ar','ur','fa','ps'];
+const langBy = c => LANGS.find(l => l[0] === c);
+const TR_KEY = 'ctl-tr-v1';
+let TR_CACHE = null;
+function trCache(){ if(TR_CACHE) return TR_CACHE; try { TR_CACHE = JSON.parse(localStorage.getItem(TR_KEY) || '{}'); } catch(_){ TR_CACHE = {}; } return TR_CACHE; }
+function trSave(){ try { const c = trCache(), k = Object.keys(c); if(k.length > 4000) k.slice(0, k.length - 4000).forEach(x => delete c[x]); localStorage.setItem(TR_KEY, JSON.stringify(c)); } catch(_){} }
+const unesc = s => { const t = document.createElement('textarea'); t.innerHTML = s; return t.value; };
+function trChunks(text){
+  const out = []; let cur = '';
+  const enc = s => new TextEncoder().encode(s).length;
+  String(text).split(/(?<=[.!?;:])\s+/).forEach(s => {
+    if(enc(s) > 450){ s.split(/\s+/).forEach(w => { if(enc(cur + ' ' + w) > 450){ out.push(cur); cur = w; } else cur = cur ? cur + ' ' + w : w; }); return; }
+    if(enc(cur + ' ' + s) > 450){ out.push(cur); cur = s; } else cur = cur ? cur + ' ' + s : s;
+  });
+  if(cur) out.push(cur);
+  return out.filter(Boolean);
+}
+async function translate(text, from, to){
+  text = String(text || '').trim(); if(!text || from === to) return text;
+  const key = `${from}|${to}|${text}`, c = trCache(); if(c[key]) return c[key];
+  const parts = [];
+  for(const q of trChunks(text)){
+    const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(q)}&langpair=${encodeURIComponent(from + '|' + to)}${TR_EMAIL ? `&de=${encodeURIComponent(TR_EMAIL)}` : ''}`;
+    let res; try { res = await fetch(url); } catch(_){ throw new Error('No connection to the translation service.'); }
+    const d = await res.json().catch(() => ({}));
+    if(Number(d.responseStatus) !== 200 || !d.responseData) throw new Error(/LIMIT|QUOTA/i.test(String(d.responseDetails || '')) || Number(d.responseStatus) === 429 ? "Today's free translation allowance has been used up." : (d.responseDetails || 'The translation service did not answer.'));
+    parts.push(unesc(d.responseData.translatedText || ''));
+  }
+  const out = parts.join(' '); c[key] = out; trSave(); return out;
+}
+async function pool(items, n, fn){ let i = 0; await Promise.all(Array.from({length:Math.min(n, items.length)}, async () => { while(i < items.length){ const k = i++; await fn(items[k], k); } })); }
+const SR = () => window.SpeechRecognition || window.webkitSpeechRecognition || null;
+function speak(text, bcp){ try { if(!window.speechSynthesis) return false; speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = bcp; speechSynthesis.speak(u); return true; } catch(_){ return false; } }
+/* Translate the visible text of an element in place, leaving lock numbers, references and signatures alone. */
+async function translateEl(root, to, onProgress){
+  const skip = el => el.closest('.lockpill, .mono, .sh-no, .sh-signbox, .sh-line b, img, svg, .rref');
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {acceptNode: n => (/\p{L}{2}/u.test(n.nodeValue) && !skip(n.parentElement)) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT});
+  const nodes = []; while(walker.nextNode()) nodes.push(walker.currentNode);
+  const uniq = [...new Set(nodes.map(n => n.nodeValue.trim()))];
+  const map = {}; let done = 0, failed = null;
+  await pool(uniq, 4, async s => { try { map[s] = await translate(s, 'en', to); } catch(e){ failed = failed || e; } onProgress && onProgress(++done, uniq.length); });
+  nodes.forEach(n => { const t = map[n.nodeValue.trim()]; if(t) n.nodeValue = n.nodeValue.replace(n.nodeValue.trim(), t); });
+  if(failed) throw failed;
+}
+const CONFIRM_EN = 'I have read this document in my own language. I understand the work, the safe working area, and every precaution. My questions have been answered.';
+function langOpen(r, set){
+  const ov = document.createElement('div'); ov.className = 'a4ov langov'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true');
+  let saved = 'en'; try { saved = sessionStorage.getItem('ctl-lang') || ''; } catch(_){}
+  const srOk = Boolean(SR());
+  ov.innerHTML = `<div class="a4bar"><b>Language assistance · ${esc(r.id)}</b><span>English remains the legal document</span><button type="button" class="btn ghost small" data-l="chat">Questions ↓</button><button type="button" class="btn ghost small" data-l="close">Back to the document</button></div>
+    <div class="lang-wrap">
+      <div class="lang-top"><label class="f"><span>Recipient's language</span><select id="lgSel">${opts(LANGS.map(l => [`${l[2]} · ${l[1]}`, l[0]]), 'Select a language')}</select></label>
+        <div class="lang-tabs" role="tablist" hidden><button type="button" role="tab" data-tab="tr" aria-selected="true" id="lgTabTr">Translated</button><button type="button" role="tab" data-tab="en" aria-selected="false">English</button></div></div>
+      <p class="lang-note">Machine translation, for demonstration. Lock numbers, references and signatures are not translated. In the live system the standard wording uses checked translations.</p>
+      <div id="lgStatus" class="lang-status" hidden></div>
+      <div class="lang-doc" id="lgDocTr" hidden></div><div class="lang-doc" id="lgDocEn" hidden>${docSheet(r, set)}</div>
+      <section class="lang-chat" id="lgChat" hidden>
+        <h3>Questions and answers</h3>
+        <p class="hint">${srOk ? 'Tap the microphone, speak, then check the words and tap Send. Each message is translated for the other person.' : 'This browser cannot transcribe speech. Use the keyboard microphone to dictate into the box, then tap Send.'}</p>
+        <div class="lang-msgs" id="lgMsgs" aria-live="polite"></div>
+        <div class="lang-say">
+          <div class="lang-side rec"><b id="lgRecName">Recipient</b><textarea id="lgRecTxt" rows="2" placeholder=""></textarea><div class="lang-btns">${srOk ? '<button type="button" class="btn ghost small mic" data-mic="rec" aria-label="Recipient speaks">🎤 Speak</button>' : ''}<button type="button" class="btn primary small" data-send="rec">Send</button></div></div>
+          <div class="lang-side ap"><b>${esc(ME.name)} · English</b><textarea id="lgApTxt" rows="2" placeholder="Reply in English"></textarea><div class="lang-btns">${srOk ? '<button type="button" class="btn ghost small mic" data-mic="ap" aria-label="AP speaks">🎤 Speak</button>' : ''}<button type="button" class="btn primary small" data-send="ap">Send</button></div></div>
+        </div>
+        <div class="lang-confirm"><label class="inline-check"><input type="checkbox" id="lgOk"><span><b id="lgOkTr"></b><small>${esc(CONFIRM_EN)}</small></span></label>
+          ${STAFF ? '<button type="button" class="btn primary small" id="lgSave">Save to the document record</button>' : ''}<p class="errors" id="lgErr" hidden></p></div>
+      </section>
+    </div>`;
+  document.body.appendChild(ov); document.body.classList.add('a4-open');
+  const $ = id => ov.querySelector('#' + id), msgs = [];
+  let lang = null, rec = null;
+  const status = (m, bad) => { const s = $('lgStatus'); s.innerHTML = m; s.hidden = !m; s.classList.toggle('bad', Boolean(bad)); };
+  const fit = () => ov.querySelectorAll('.lang-doc').forEach(d => d.style.setProperty('--z', Math.min(1, (d.clientWidth - 8) / 794).toFixed(3)));
+  window.addEventListener('resize', fit);
+  function tab(t){ ov.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === t))); $('lgDocTr').hidden = t !== 'tr'; $('lgDocEn').hidden = t !== 'en'; fit(); }
+  async function choose(code){
+    lang = langBy(code); if(!lang){ return; }
+    try { sessionStorage.setItem('ctl-lang', code); } catch(_){}
+    const dir = RTL.includes(code) ? 'rtl' : 'ltr';
+    ov.querySelector('.lang-tabs').hidden = false; ov.querySelector('#lgTabTr').textContent = lang[2]; $('lgChat').hidden = false;
+    $('lgRecName').textContent = `${personName(recipientId(r)) || 'Recipient'} · ${lang[2]}`;
+    const box = $('lgDocTr'); box.innerHTML = docSheet(r, set); box.dir = dir; box.lang = code; tab('tr');
+    $('lgRecTxt').dir = dir; $('lgOkTr').dir = dir; $('lgOkTr').textContent = '…';
+    status(`Translating into ${esc(lang[2])}…`);
+    try {
+      await translateEl(box, code, (d, n) => status(`Translating into ${esc(lang[2])}… ${d} of ${n}`));
+      status('');
+    } catch(e){ status(`${esc(e.message)} Parts not translated are shown in English.`, true); }
+    translate(CONFIRM_EN, 'en', code).then(t => { $('lgOkTr').textContent = t; }).catch(() => { $('lgOkTr').textContent = ''; });
+  }
+  function bubble(m){
+    const el = document.createElement('div'); el.className = `lang-msg ${m.who}`;
+    const otherBcp = m.who === 'rec' ? 'en-GB' : lang[3];
+    el.innerHTML = `<small>${esc(m.who === 'rec' ? $('lgRecName').textContent : ME.name + ' · English')} · ${esc(hhmm(m.at))}</small><p dir="${m.who === 'rec' && RTL.includes(lang[0]) ? 'rtl' : 'ltr'}">${esc(m.orig)}</p><p class="tr" dir="${m.who === 'ap' && RTL.includes(lang[0]) ? 'rtl' : 'ltr'}">${m.tr ? esc(m.tr) : '<i>Translating…</i>'}</p><button type="button" class="btn ghost small" data-say hidden>🔊 Read aloud</button>`;
+    $('lgMsgs').appendChild(el); el.scrollIntoView({block:'nearest'});
+    return (tr, err) => {
+      const p = el.querySelector('.tr');
+      if(err){ p.innerHTML = `<span class="bad">${esc(err)}</span>`; return; }
+      p.textContent = tr; const b = el.querySelector('[data-say]'); b.hidden = !window.speechSynthesis;
+      b.onclick = () => speak(tr, otherBcp);
+    };
+  }
+  async function send(who){
+    if(!lang) return;
+    const ta = $(who === 'rec' ? 'lgRecTxt' : 'lgApTxt'), text = ta.value.trim(); if(!text) return;
+    ta.value = '';
+    const m = {who, orig:text, tr:'', lang:who === 'rec' ? lang[0] : 'en', at:stamp()}; msgs.push(m);
+    const done = bubble(m);
+    try { m.tr = who === 'rec' ? await translate(text, lang[0], 'en') : await translate(text, 'en', lang[0]); done(m.tr); }
+    catch(e){ done('', e.message); }
+  }
+  function listen(who, btn){
+    const S = SR(); if(!S || !lang) return;
+    if(rec){ try { rec.stop(); } catch(_){} return; }
+    const ta = $(who === 'rec' ? 'lgRecTxt' : 'lgApTxt'), base = ta.value ? ta.value.trim() + ' ' : '';
+    rec = new S(); rec.lang = who === 'rec' ? lang[3] : 'en-GB'; rec.interimResults = true; rec.continuous = false;
+    btn.classList.add('on'); btn.textContent = '● Listening… tap to stop';
+    rec.onresult = e => { ta.value = base + [...e.results].map(x => x[0].transcript).join(' '); };
+    rec.onerror = e => { status(e.error === 'not-allowed' ? 'Microphone access was refused. Allow it in the browser settings, or use the keyboard microphone.' : e.error === 'no-speech' ? 'Nothing was heard. Tap the microphone and speak again.' : `Speech could not be transcribed (${esc(e.error)}). Use the keyboard microphone instead.`, true); };
+    rec.onend = () => { rec = null; btn.classList.remove('on'); btn.textContent = '🎤 Speak'; };
+    try { rec.start(); } catch(_){ rec = null; btn.classList.remove('on'); btn.textContent = '🎤 Speak'; }
+  }
+  ov.addEventListener('click', e => {
+    const t = e.target.closest('button'); if(!t) return;
+    if(t.dataset.l === 'close'){ try { rec && rec.stop(); speechSynthesis.cancel(); } catch(_){} window.removeEventListener('resize', fit); ov.remove(); document.body.classList.remove('a4-open'); return; }
+    if(t.dataset.l === 'chat'){ const c = $('lgChat'); if(!c.hidden) c.scrollIntoView({behavior:'smooth'}); return; }
+    if(t.dataset.tab) tab(t.dataset.tab);
+    if(t.dataset.send) send(t.dataset.send);
+    if(t.dataset.mic) listen(t.dataset.mic, t);
+    if(t.id === 'lgSave'){
+      const err = $('lgErr'), fail = m => { err.textContent = m; err.hidden = false; };
+      if(!lang) return fail('Select the language first.');
+      if(!$('lgOk').checked) return fail('The recipient must tick the confirmation first.');
+      const now = stamp(), sess = {lang:lang[0], name:lang[1], by:ME.id, at:now, confirmed:true, chat:msgs.map(m => ({who:m.who, orig:m.orig, tr:m.tr, at:m.at}))};
+      if(!addEvent({op:'update', id:r.id, at:now, set:{langSessions:[...(r.langSessions || []), sess]}, lines:[`Language assistance in ${lang[1]} by ${ME.name}: ${msgs.length} ${msgs.length === 1 ? 'message' : 'messages'}; ${personName(recipientId(r)) || 'recipient'} confirmed understanding`]})) return fail('This browser is blocking storage, so it could not be saved.');
+      location.href = recUrl(r.id) + '&lang=1';
+    }
+  });
+  ov.addEventListener('keydown', e => { if(e.key === 'Enter' && !e.shiftKey && e.target.tagName === 'TEXTAREA'){ e.preventDefault(); send(e.target.id === 'lgRecTxt' ? 'rec' : 'ap'); } });
+  $('lgSel').addEventListener('change', e => choose(e.target.value));
+  if(saved && langBy(saved)){ $('lgSel').value = saved; choose(saved); }
+}
+const langSheet = r => (r.langSessions || []).length ? `<h5>Language assistance</h5>${r.langSessions.map(s => `<p class="sh-text">${esc(s.name)} · ${esc(shortStampFull(s.at))} · by ${esc(personName(s.by))}${s.confirmed ? ' · recipient confirmed understanding' : ''}</p>${s.chat.length ? `<ul class="sh-prec">${s.chat.map(m => `<li>${esc(hhmm(m.at))} ${m.who === 'rec' ? 'Recipient' : 'AP'}: ${esc(m.orig)}${m.tr ? ` <i>[${esc(m.tr)}]</i>` : ''}</li>`).join('')}</ul>` : ''}`).join('')}<p class="sh-aid">Machine translation was used as an aid. This English document is the record.</p>` : '';
 function a4Open(html, title){
   const ov = document.createElement('div'); ov.className = 'a4ov'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true');
   ov.innerHTML = `<div class="a4bar"><b>${esc(title || 'A4 document')}</b><span>A4 portrait, as printed</span><button type="button" class="btn primary small" data-a4="print">Print</button><button type="button" class="btn ghost small" data-a4="close">Back to the app</button></div><div class="a4pages a4">${html}</div>`;
@@ -2069,6 +2230,7 @@ function docSheet(r, set){
     ${(r.transfers || []).length ? `<h5>Transfers</h5><ul class="sh-prec">${r.transfers.map(t => `<li>${esc(shortStampFull(t.at))}: from ${esc(personName(t.from))} to ${esc(personName(t.to))} by ${esc(personName(t.by))}</li>`).join('')}</ul>` : ''}
     ${(r.suspensions || []).length ? `<h5>Suspensions</h5><ul class="sh-prec">${r.suspensions.map(t => `<li>${esc(shortStampFull(t.at))}: ${esc(t.action)} by ${esc(personName(t.by))}${t.reason ? ` · ${esc(t.reason)}` : ''}</li>`).join('')}</ul>` : ''}
     ${r.xref ? `<p class="sh-ce">Cross-referenced to ${esc(r.xref)} (another working party).</p>` : ''}
+    ${langSheet(r)}
     <p class="sh-aid">First aid for electric shock: see the First aid page in Controlink.</p>`;
   return `<div class="sheets"><article class="sheet">${head(1)}${dur}<h4>1. Issue</h4>${p1}${foot(1)}</article><article class="sheet">${head(2)}${p2}${foot(2)}</article></div>`;
 }
@@ -2103,7 +2265,7 @@ function issuePanel(r, set){
     ${items.length ? `<h4 class="subhead">Before issue</h4>${rulesList(items)}` : ''}
     ${missing.length ? `<div class="notice-warn"><b>Check the section description.</b> It does not mention: ${missing.map(esc).join(', ')}.<label class="inline-check"><input type="checkbox" class="achk"><span>I have checked the description and it is correct</span></label></div>` : ''}
     ${cePrec.length ? `<ul class="checks cancel-checks"><li><label><input type="checkbox" class="achk"><span>Control Engineer informed, as required by: ${cePrec.map(p => esc(p.text)).join(' ')}</span></label></li></ul>` : ''}
-    <h4 class="subhead">Receipt by ${esc(cp.name || cpId)}</h4>${rulesList(receipt)}
+    <h4 class="subhead">Receipt by ${esc(cp.name || cpId)}</h4>${(r.langSessions || []).some(x => x.confirmed) ? '' : '<p class="hint">If the recipient does not speak English well, open <b>Language assistance</b> above before signing.</p>'}${rulesList(receipt)}
     <div class="sig-grid">${sigHtml('issue', loa && !IS_SAP ? 'Issuing AP' : 'Issuing SAP', ME.name)}${sigHtml('receipt', 'Recipient (CP)', cp.name)}</div>
     <p class="errors" id="issueErr" hidden></p>
     <button type="button" class="btn primary small" id="issueGo">Issue ${DOC_NAME[set]}</button>`}
@@ -2246,7 +2408,7 @@ function docActions(r, set){
   const more = (st === 'Pending issue' ? cancelPanel(r, set) : '') + suspendPanel(r, set) + transferPanel(r, set);
   return `<div class="next-step">${primary}</div>${more ? `<details class="more-actions"><summary>More actions</summary>${more}</details>` : ''}`;
 }
-function wireDocActions(r, set){ wireIssue(r, set); wireClear(r, set); wireCancel(r, set); wireSuspend(r); wireTransfer(r, set); }
+function wireDocActions(r, set){ const lo = document.getElementById('langOpen'); if(lo) lo.addEventListener('click', () => langOpen(find(r.id).r, set)); wireIssue(r, set); wireClear(r, set); wireCancel(r, set); wireSuspend(r); wireTransfer(r, set); }
 const printLink = id => `<a class="btn ghost small" href="${U('print.html')}?id=${encodeURIComponent(id)}" target="_blank" rel="noopener">Print A4</a>`;
 
 /* ---------- Isolation and energisation requests ---------- */
