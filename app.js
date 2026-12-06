@@ -3101,7 +3101,7 @@ function wireAmend(r){
       const a = {id:`AM-${(r.amendments || []).length + 1}`, at:now, by:ME.id, items:dr.items, hz, ctl, reason:why, img, to, state:'Awaiting review'};
       addEvent({op:'update', id:r.id, at:now, set:{status:'Suspended', amendments:[...(r.amendments || []), a], suspensions:[...(r.suspensions || []), {at:now, by:ME.id, action:'Suspended', reason:`Equipment amendment ${a.id}: ${dr.items.join(', ')}`}]}, lines:[`Suspended for equipment amendment ${a.id} by ${ME.name}: ${dr.items.join(', ')}. ${why}`]});
       const saps = AP_LIST.filter(x => x.role === 'SAP' && x.status === 'Active').map(x => x.id);
-      notify(to ? [to] : saps, r.id, `${r.id} suspended: ${ME.name} asks to add ${dr.items.join(', ')}. Review needed.`);
+      notify(to ? [to] : saps, r.id, `${r.id} suspended: ${shortName(ME)} asks to add ${dr.items.join(', ')}. Review needed.`);
       amSave(null); location.replace(recUrl(r.id));
     });
   }
@@ -3114,7 +3114,7 @@ function wireAmend(r){
     const upd = x => r.amendments.map(y => y.id === a.id ? {...y, ...x} : y);
     if(act === 'attend'){
       addEvent({op:'update', id:r.id, at:now, set:{amendments:upd({state:'Attending point of work', attendBy:ME.id, attendAt:now, attendNote:note})}, lines:[`${a.id}: ${ME.name} attending the point of work before deciding${note ? `. ${note}` : ''}`]});
-      notify(a.by, r.id, `${r.id}: ${ME.name} is coming to the point of work to check the equipment. The document stays suspended.`);
+      notify(a.by, r.id, `${r.id}: ${shortName(ME)} is coming to the point of work to check the equipment. The document stays suspended.`);
     } else {
       const ok = act === 'approve';
       const set = {status:'Live', amendments:upd({state: ok ? 'Approved' : 'Declined', decBy:ME.id, decAt:now, decNote:note, decImg:img}), suspensions:[...(r.suspensions || []), {at:now, by:ME.id, action:'Reinstated', reason:`Equipment amendment ${a.id} ${ok ? 'approved' : 'declined'}${note ? `: ${note}` : ''}`}]};
@@ -3185,3 +3185,9 @@ else if(page === 'schematic') schematic();
 else if(page === 'references') references();
 else if(page === 'procedure') procedure();
 else if(page === 'new') newDoc();
+/* Opening the alerts list marks them as read */
+document.addEventListener('toggle', e => {
+  const d = e.target; if(!d.classList || !d.classList.contains('nbell') || !d.open) return;
+  let changed = false; myNotes().forEach(n => { if(!n.read){ n.read = true; changed = true; } });
+  if(changed){ saveState(); const b = d.querySelector('summary b'); if(b) b.remove(); }
+}, true);

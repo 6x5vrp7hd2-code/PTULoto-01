@@ -1704,3 +1704,6 @@ main .block > .wrap{animation:page-in .45s cubic-bezier(.2,.7,.2,1) both}
 .nlist a{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border-bottom:1px solid var(--line);color:var(--text);text-decoration:none;font-size:13px}
 .nlist a.unread{border-left:4px solid var(--orange)}.nlist time{color:var(--muted);font-size:11px}.nlist p{padding:12px;color:var(--muted)}
 details.panel.action>summary{display:inline-block;width:auto;list-style:none;cursor:pointer}details.panel.action>summary::-webkit-details-marker{display:none}details.panel.action{margin-bottom:14px}
+/* Alerts list: anchored to the bottom bar, always inside the screen */
+.nbell{position:static!important}
+.nlist{right:max(12px,env(safe-area-inset-right,0px))!important;left:auto!important;width:min(380px,calc(100vw - 24px))!important;bottom:calc(100% + 8px)!important;top:auto!important}
