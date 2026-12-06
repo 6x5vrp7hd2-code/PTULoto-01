@@ -214,8 +214,8 @@ const apName = id => { const a = apById(id); return a ? `${a.name} · ${a.role}`
 const apLink = id => { const a = apById(id); return a ? `<a class="plink" href="${recUrl(a.id)}">${esc(a.name)}</a> · ${esc(a.role)}` : esc(id || '—'); };
 const cpLink = id => { const c = cpById(id); return c ? `<a class="plink" href="${recUrl(c.id)}">${esc(c.name)}</a> ${pill(c.id)}` : esc(id || 'Not yet issued'); };
 function chipClass(s){
-  if(['In cabinet','Active','Accepted for planning','Approved','Completed','No conflict recorded','No documents recorded','Available for assessment','Override recorded'].includes(s)) return 's-good';
-  if(['Expired','Out of service','Declined','Conflict','Overdue','Restricted'].includes(s)) return 's-crit';
+  if(['In date','In cabinet','Active','Accepted for planning','Approved','Completed','No conflict recorded','No documents recorded','Available for assessment','Override recorded'].includes(s)) return 's-good';
+  if(['Quarantined','Expired','Out of service','Declined','Conflict','Overdue','Restricted'].includes(s)) return 's-crit';
   if(['Cleared','Reserved','Recommended','Document prepared'].includes(s)) return 's-warn';
   if(['Suspended','With AP','Pending issue','New','Under review','Information required','Review link','Not checked','Due soon','Planned isolation','Planned energisation','Reserved for commissioning','Overlap','Postponed','In progress','Planned'].includes(s)) return 's-warn';
   if(['Live','In use','In lockout box','On a box','Document issued','Under active safety document','POR','IR','Commissioning','Testing'].includes(s)) return 's-hot';
@@ -245,7 +245,7 @@ function shell(page, heroHtml, mainHtml){
   const primary = (href,label,key) => `<a class="menu-primary" href="${U(href)}"${key===page?' aria-current="page"':''}>${label}</a>`;
   const reqLinks = [['requests.html','Document requests','requests'],['isolation-requests.html','Isolation requests','irlist'],['energisation-requests.html','Energisation requests','erlist'],['request-new.html','New document request','requestnew'],['op-request-new.html?kind=IR','New isolation request','opnewIR'],['op-request-new.html?kind=ER','New energisation request','opnewER']];
   const nav = `${primary('registers.html','Control centre','registers')}
-    ${group('Daily operational control', [['programme.html','Daily programme','programme'],['clearance.html','Clearance deadlines','clearance'],['equipment.html','Equipment availability','equipment']])}
+    ${group('Daily operational control', [['programme.html','Daily programme','programme'],['clearance.html','Clearance deadlines','clearance'],['equipment.html','Equipment availability','equipment'],['tools.html','Work equipment and QR stickers','tools']])}
     ${group('Requests', reqLinks)}
     ${primary('expired.html','Expired documents','expired')}
     ${group('Safety documents', [...(STAFF ? [['new.html','New safety document','new']] : []),['hvptw.html','HV permit to work','hvptw'],['lvptw.html','LV permit to work','lvptw'],['sft.html','Sanction for test','sft'],['loa.html','Limitation of access','loa'],['precautions.html','Additional precautions','precautions']])}
@@ -341,7 +341,9 @@ function home(){
   const openReq = STATE.requests.filter(r => OPEN_STATUSES.includes(r.status) && (ROLE !== 'requester' || r.company === MY_COMPANY)).length;
   const openOp = STATE.opRequests.filter(o => OP_OPEN.includes(o.status) && (ROLE !== 'requester' || o.company === MY_COMPANY)).length;
   const stat = (href, n, label, hot) => `<a class="wel-stat${hot && n ? ' hot' : ''}" href="${U(href)}"><b>${n}</b><span>${label}</span></a>`;
-  const primary = ROLE === 'requester' ? `<a class="btn primary" href="${U('request-new.html')}">New document request ${I.arrow}</a><a class="btn ghost" href="${U('op-request-new.html')}?kind=IR">New isolation request</a>`
+  const myDocs = ROLE === 'cp' ? allDocs().filter(d => recipientId(d) === ME.id && HOLDING.includes(d.status)) : [];
+  const primary = ROLE === 'cp' ? `${myDocs.map(d => `<a class="btn primary" href="${recUrl(d.id)}">Your document ${esc(d.id)} ${I.arrow}</a>`).join('')}<a class="btn ghost" href="${U('tools.html')}">Work equipment</a>`
+    : ROLE === 'requester' ? `<a class="btn primary" href="${U('request-new.html')}">New document request ${I.arrow}</a><a class="btn ghost" href="${U('op-request-new.html')}?kind=IR">New isolation request</a>`
     : `<a class="btn primary" href="${U('requests.html')}">Review requests ${I.arrow}</a>${STAFF ? `<a class="btn ghost" href="${U('new.html')}">New safety document</a>` : ''}`;
   const hero = `
   <section class="hero home"><div class="wrap">
@@ -1431,15 +1433,15 @@ function securityPage(){
    raises document, isolation and energisation requests only. */
 const REQUESTERS = [{id:'RQ01',name:'Requester 1',company:'Contractor A'},{id:'RQ02',name:'Requester 2',company:'Contractor B'},{id:'RQ03',name:'Requester 3',company:'Contractor C'},{id:'RQ04',name:'Requester 4',company:'Commissioning team'}];
 const USER_KEY = 'ctl-user-v14', V8_KEY = 'pt-v8-state', DEMO_PIN = '1234';
-const ME = (() => { try { const id = localStorage.getItem(USER_KEY); return AP_LIST.find(a => a.id === id && a.status === 'Active') || REQUESTERS.find(r => r.id === id) || null; } catch(_) { return null; } })();
-const ROLE = !ME ? 'guest' : ME.id.startsWith('RQ') ? 'requester' : ME.role === 'SAP' ? 'sap' : 'ap';
+const ME = (() => { try { const id = localStorage.getItem(USER_KEY); return AP_LIST.find(a => a.id === id && a.status === 'Active') || REQUESTERS.find(r => r.id === id) || CP_LIST.find(c => c.id === id && c.status === 'Active') || null; } catch(_) { return null; } })();
+const ROLE = !ME ? 'guest' : ME.id.startsWith('RQ') ? 'requester' : ME.id.startsWith('CP') ? 'cp' : ME.role === 'SAP' ? 'sap' : 'ap';
 const STAFF = ROLE === 'ap' || ROLE === 'sap', CAN_REVIEW = STAFF, IS_SAP = ROLE === 'sap', IS_LEAD = IS_SAP && Boolean(ME.lead), CAN_LOA = IS_SAP || (ROLE === 'ap' && Boolean(ME.loa));
 const MY_COMPANY = ROLE === 'requester' ? ME.company : '', CONTRACTORS = [...new Set(REQUESTERS.map(r => r.company))];
 function roleBar(){
   if(!ME) return '';
   return `<div class="rolebar" role="region" aria-label="Signed in"><span class="rolebar-tag">Demo · example data</span>
     <span class="rolebar-who"><span class="avatar xs">${avatar(ME.id)}</span><b>${esc(shortName(ME))}</b><em> · ${esc(roleName())}</em></span>
-    <button type="button" id="signOut">Sign out</button><button type="button" id="resetDemo">Reset demo</button></div>`;
+    ${notesBell()}<button type="button" id="signOut">Sign out</button><button type="button" id="resetDemo">Reset demo</button></div>`;
 }
 function wireRoleBar(){
   const so = document.getElementById('signOut'); if(!so) return;
@@ -2121,7 +2123,7 @@ const LOA_TYPES = ['Work near, but outside the working and access clearance from
 /* ---------- People and helpers ---------- */
 const personOf = id => apById(id) || cpById(id) || REQUESTERS.find(r => r.id === id) || null;
 const personName = id => (personOf(id) || {name:id || ''}).name;
-const roleName = () => ROLE === 'sap' ? (ME.lead ? 'SAP · Lead SAP / Control Engineer' : 'SAP') : ROLE === 'ap' ? (ME.loa ? 'AP · LOA authorised' : 'AP') : 'Requester';
+const roleName = () => ROLE === 'sap' ? (ME.lead ? 'SAP · Lead SAP / Control Engineer' : 'SAP') : ROLE === 'ap' ? (ME.loa ? 'AP · LOA authorised' : 'AP') : ROLE === 'cp' ? 'Competent person' : 'Requester';
 const fmtDate = s => s ? `${String(s).slice(8,10)}/${String(s).slice(5,7)}/${String(s).slice(0,4)}` : '';
 const isEarth = id => /earth switch/i.test((DATA.keys.find(k => k.id === id) || {}).point || '');
 const lockPoint = id => { const k = DATA.keys.find(x => x.id === id); return k ? `${k.board} · ${k.point}` : id; };
@@ -2227,6 +2229,7 @@ function docSheet(r, set){
     <p class="sh-stmt">This ${DOC_TITLE[set]} is cancelled by <b>${esc(S.cancel ? S.cancel.name : r.cancelledBy ? personName(r.cancelledBy) : '')}</b></p>
     ${signRow(S.cancel, 'Signed')}
     ${!loa && r.ceInformed ? `<p class="sh-ce">Control Engineer informed of the cancellation.</p>` : ''}
+    ${equipSheet(r)}
     ${(r.transfers || []).length ? `<h5>Transfers</h5><ul class="sh-prec">${r.transfers.map(t => `<li>${esc(shortStampFull(t.at))}: from ${esc(personName(t.from))} to ${esc(personName(t.to))} by ${esc(personName(t.by))}</li>`).join('')}</ul>` : ''}
     ${(r.suspensions || []).length ? `<h5>Suspensions</h5><ul class="sh-prec">${r.suspensions.map(t => `<li>${esc(shortStampFull(t.at))}: ${esc(t.action)} by ${esc(personName(t.by))}${t.reason ? ` · ${esc(t.reason)}` : ''}</li>`).join('')}</ul>` : ''}
     ${r.xref ? `<p class="sh-ce">Cross-referenced to ${esc(r.xref)} (another working party).</p>` : ''}
@@ -2406,9 +2409,9 @@ function docActions(r, set){
   primary = primary.replace(/<details><summary[^>]*>[\s\S]*?<\/summary>/, '<div>').replace(/<\/details><\/div>$/, '</div></div>');
   if(!primary) primary = `<div class="panel"><h3>${st === 'Cancelled' ? 'Cancelled' : 'Next step'}</h3><p>${st === 'Cancelled' ? `Cancelled ${esc(shortStampFull(r.cancelledAt))} by ${esc(personName(r.cancelledBy))}.` : ['Live','Suspended'].includes(st) ? 'Clearance is signed by the recipient with the AP office.' : 'Nothing to do.'}</p></div>`;
   const more = (st === 'Pending issue' ? cancelPanel(r, set) : '') + suspendPanel(r, set) + transferPanel(r, set);
-  return `<div class="next-step">${primary}</div>${more ? `<details class="more-actions"><summary>More actions</summary>${more}</details>` : ''}`;
+  return `${amendReview(r)}${amendPanel(r)}<div class="next-step">${primary}</div>${more ? `<details class="more-actions"><summary>More actions</summary>${more}</details>` : ''}`;
 }
-function wireDocActions(r, set){ const lo = document.getElementById('langOpen'); if(lo) lo.addEventListener('click', () => langOpen(find(r.id).r, set)); wireIssue(r, set); wireClear(r, set); wireCancel(r, set); wireSuspend(r); wireTransfer(r, set); }
+function wireDocActions(r, set){ const lo = document.getElementById('langOpen'); if(lo) lo.addEventListener('click', () => langOpen(find(r.id).r, set)); wireIssue(r, set); wireClear(r, set); wireCancel(r, set); wireSuspend(r); wireTransfer(r, set); wireAmend(r); }
 const printLink = id => `<a class="btn ghost small" href="${U('print.html')}?id=${encodeURIComponent(id)}" target="_blank" rel="noopener">Print A4</a>`;
 
 /* ---------- Isolation and energisation requests ---------- */
@@ -2851,7 +2854,7 @@ function signInPage(){
     <p>Sign in with your own number and PIN.</p>
     <form id="sform" novalidate>
       <label class="f"><span>Person</span><select id="s-user"><option value="">Choose your name</option>
-        ${grp('SAPs', AP_LIST.filter(a => a.role === 'SAP' && a.status === 'Active'))}${grp('APs', AP_LIST.filter(a => a.role === 'AP' && a.status === 'Active'))}${grp('Requesters and subcontractors', REQUESTERS)}</select></label>
+        ${grp('SAPs', AP_LIST.filter(a => a.role === 'SAP' && a.status === 'Active'))}${grp('APs', AP_LIST.filter(a => a.role === 'AP' && a.status === 'Active'))}${grp('Competent persons', CP_LIST.filter(c => c.status === 'Active'))}${grp('Requesters and subcontractors', REQUESTERS)}</select></label>
       <label class="f"><span>PIN</span><input id="s-pin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="8"></label>
       <p class="errors" id="sErr" hidden></p>
       <button type="submit" class="btn primary">Sign in</button>
@@ -2867,6 +2870,271 @@ function signInPage(){
   });
 }
 
+
+/* ---------- Work equipment register, QR stickers and equipment amendments ----------
+   Every subcontractor item has its own number and QR sticker. The sticker opens the item page.
+   Default check intervals are starting values only: set them to the site rules and the
+   manufacturer's instructions. In this demo the register is kept on this device. */
+const TOOL_CATS = {
+  liftacc:{name:'Lifting accessories (LOLER)', check:'Thorough examination', months:6, hz:['Lifting operations'], ctl:['Lift planned by a competent person; LOLER thorough examination report and tag in date','Exclusion zone kept below and around the load']},
+  lift:{name:'Lifting equipment (LOLER)', check:'Thorough examination', months:12, hz:['Lifting operations'], ctl:['Lift planned by a competent person; LOLER thorough examination report and tag in date','Exclusion zone kept below and around the load']},
+  access:{name:'Access equipment (ladders, stepladders, podiums)', check:'Inspection tag', months:3, hz:['Working at height'], ctl:['Equipment inspected before use and inspection tag in date','Three points of contact kept; stepladder fully opened and locked','Short-duration, light work only; area below kept clear']},
+  test:{name:'Test equipment', check:'Calibration', months:12, hz:['Testing with test instruments'], ctl:['Instrument in calibration and proved on a known source before and after use','Leads and probes fused, shrouded and undamaged']},
+  power:{name:'Portable electric tools', check:'Portable appliance test (PAT)', months:3, hz:['Use of portable electric tools'], ctl:['PAT in date and visual check before use','Leads routed clear of walkways and sharp edges']},
+  gloves:{name:'Insulating gloves', check:'Dielectric test', months:6, hz:['Work near exposed conductors'], ctl:['Gloves of the correct class, test date in date and air-tested before use']},
+  earths:{name:'Portable earths', check:'Inspection and test', months:12, hz:['Application of additional earths'], ctl:['Earths rated for the fault level, inspected and in date; applied as instructed by the SAP']}
+};
+const TOOL_STATUSES = ['In date','Due soon','Expired','Quarantined'];
+const addMonths = (d, m) => { const x = new Date(`${d}T12:00:00`); x.setMonth(x.getMonth() + Number(m)); return x.toISOString().slice(0,10); };
+const dayShift = n => new Date(Date.now() + n * 864e5).toISOString().slice(0,10);
+function seedTools(){
+  const L = [
+    ['liftacc','Chain sling, 2 leg, 2 t','Contractor A','CS-2T-0193',-150,'TE-A-5521'],['lift','Chain hoist, 1 t','Contractor A','HO-1T-0042',-200,'TE-A-5522'],
+    ['access','Stepladder, 6 tread, glass fibre','Contractor A','SL-6-118',-20,''],['access','Stepladder, 4 tread, glass fibre','Contractor B','SL-4-077',-95,''],
+    ['test','Insulation resistance tester','Contractor A','IR-5KV-2210',-300,'CAL-88431'],['test','Two-pole voltage indicator','Contractor B','VI-2P-6612',-380,'CAL-88102'],
+    ['test','Proving unit','Contractor C','PU-1190',-100,'CAL-88550'],['power','Cordless drill, 18 V','Contractor B','CD-18-332',-30,''],
+    ['power','Cable cutter, hydraulic','Contractor C','HC-0921',-80,''],['gloves','Insulating gloves, class 0','Contractor A','IG0-2231',-60,'DT-7741'],
+    ['gloves','Insulating gloves, class 2','Commissioning team','IG2-0457',-200,'DT-7650'],['earths','Portable earth set, 3 phase','Commissioning team','PE-3P-012',-120,'TR-3390'],
+    ['access','Podium step, 2 tread','Contractor C','PS-2-019',-10,''],['test','Phase rotation meter','Commissioning team','PR-0081',-60,'CAL-88620']
+  ];
+  return L.map(([cat, desc, company, serial, ago, cert], i) => {
+    const last = dayShift(ago), c = TOOL_CATS[cat];
+    return {id:`WE-${String(i + 1).padStart(4,'0')}`, cat, desc, company, serial, owner:'', tag:`T-${String(4100 + i)}`, cert, last, due:addMonths(last, c.months), quarantine:i === 8 ? 'Damaged hose, withdrawn' : '', log:[[stamp(), 'Register', 'Item added to the register']]};
+  });
+}
+const toolById = id => (STATE.tools || []).find(t => t.id === String(id || '').toUpperCase());
+function toolStatus(t){
+  if(t.quarantine) return 'Quarantined';
+  const today = dayShift(0); if(!t.due || t.due < today) return 'Expired';
+  return t.due <= dayShift(14) ? 'Due soon' : 'In date';
+}
+const toolUsable = t => ['In date','Due soon'].includes(toolStatus(t));
+const toolUrl = id => U(`tool.html?id=${encodeURIComponent(id)}`);
+const toolAbs = id => new URL(toolUrl(id), location.href).href;
+const toolLink = id => `<a class="mono" href="${toolUrl(id)}">${esc(id)}</a>`;
+const canEditTool = t => STAFF || (ROLE === 'requester' && (!t || t.company === MY_COMPANY));
+const qrSvg = text => typeof window.QRGen === 'function' ? window.QRGen(text) : '';
+function stickerHtml(t){
+  const c = TOOL_CATS[t.cat];
+  return `<div class="tsticker"><div class="tst-qr">${qrSvg(toolAbs(t.id))}</div><div class="tst-txt"><b>${esc(t.id)}</b><span>${esc(t.desc)}</span><span>${esc(t.company)}</span><span>${esc(c.check)} due ${esc(fmtDate(t.due))}</span><small>Scan to check before use · Controlink</small></div></div>`;
+}
+const stickerSheet = list => `<div class="sheets"><article class="sheet tsheet"><div class="tstickers">${list.map(stickerHtml).join('')}</div></article></div>`;
+
+/* Equipment amendment draft: kept while the CP scans the items, then submitted. */
+const AM_KEY = 'ctl-amend-v1';
+const amDraft = () => { try { return JSON.parse(localStorage.getItem(AM_KEY) || 'null'); } catch(_) { return null; } };
+const amSave = d => { try { d ? localStorage.setItem(AM_KEY, JSON.stringify(d)) : localStorage.removeItem(AM_KEY); } catch(_){} };
+const pendingAmend = r => (r.amendments || []).find(a => ['Awaiting review','Attending point of work'].includes(a.state));
+const canAmend = r => ROLE === 'cp' && recipientId(r) === ME.id && r.status === 'Live' && !pendingAmend(r);
+const canReviewAmend = r => STAFF && (IS_SAP || r.ap === ME.id || (pendingAmend(r) || {}).to === ME.id);
+function ramsFor(items, r){
+  const have = new Set((r.ramsAdd || []).map(x => x.text)), hz = [], ctl = [];
+  items.map(toolById).filter(Boolean).forEach(t => { const c = TOOL_CATS[t.cat];
+    c.hz.forEach(h => { if(!have.has(h) && !hz.includes(h)) hz.push(h); }); c.ctl.forEach(x => { if(!have.has(x) && !ctl.includes(x)) ctl.push(x); }); });
+  return {hz, ctl};
+}
+function notify(to, doc, text){
+  STATE.notes = STATE.notes || [];
+  [].concat(to).filter(Boolean).forEach(id => STATE.notes.unshift({id:`N${Date.now()}${Math.random().toString(36).slice(2,6)}`, to:id, doc, text, at:stamp(), read:false}));
+  saveState();
+}
+const myNotes = () => ME ? (STATE.notes || []).filter(n => n.to === ME.id) : [];
+function notesBell(){
+  if(!ME) return '';
+  const list = myNotes(), unread = list.filter(n => !n.read).length;
+  return `<details class="nbell"><summary aria-label="Notifications${unread ? `, ${unread} unread` : ''}">Alerts${unread ? `<b>${unread}</b>` : ''}</summary><div class="nlist">${list.length ? list.slice(0,20).map(n => `<a href="${recUrl(n.doc)}" data-note="${esc(n.id)}" class="${n.read ? '' : 'unread'}"><time>${esc(shortStampFull(n.at))}</time><span>${esc(n.text)}</span></a>`).join('') : '<p>No notifications.</p>'}</div></details>`;
+}
+document.addEventListener('click', e => { const a = e.target.closest('[data-note]'); if(!a) return; const n = (STATE.notes || []).find(x => x.id === a.dataset.note); if(n){ n.read = true; saveState(); } });
+
+function toolRow(t){
+  const c = TOOL_CATS[t.cat];
+  return `<tr data-href="${toolUrl(t.id)}"><td>${toolLink(t.id)}</td><td>${chip(toolStatus(t))}</td><td>${esc(t.desc)}</td><td>${esc(c.name)}</td><td>${esc(t.company)}</td><td>${esc(c.check)}</td><td class="mono">${esc(fmtDate(t.due))}</td><td>${(t.docs || []).map(link).join(' ') || '—'}</td></tr>`;
+}
+function toolsPage(){
+  document.title = 'Work equipment · Controlink by Powertec';
+  const qs = new URLSearchParams(location.search);
+  const coOpts = [...new Set([...CONTRACTORS, ...STATE.tools.map(t => t.company)])];
+  const catOpts = Object.entries(TOOL_CATS).map(([k, c]) => [c.name, k]);
+  const addForm = canEditTool() ? `<details class="panel action"><summary class="btn primary small">Add an item</summary>
+    <div class="fgrid" style="margin-top:12px">
+      <label class="f"><span>Type *</span><select id="t-cat">${opts(catOpts, 'Choose the type')}</select></label>
+      <label class="f"><span>Description *</span><input id="t-desc" maxlength="80"></label>
+      <label class="f"><span>Company *</span><select id="t-co"${MY_COMPANY ? ' disabled' : ''}>${opts(coOpts, 'Choose the company')}</select></label>
+      <label class="f"><span>Operative or holder</span><input id="t-owner" maxlength="60"></label>
+      <label class="f"><span>Serial number *</span><input id="t-serial" maxlength="40"></label>
+      <label class="f"><span>Tag number</span><input id="t-tag" maxlength="30"></label>
+      <label class="f"><span>Date of last check *</span><input id="t-last" type="date" max="${dayShift(0)}"></label>
+      <label class="f"><span>Certificate or report no.</span><input id="t-cert" maxlength="40"></label>
+      <label class="f"><span>Interval, months * <small id="t-hint"></small></span><input id="t-months" type="number" min="1" max="60"></label>
+    </div><p class="errors" id="tErr" hidden></p><button type="button" class="btn primary small" id="tAdd">Add and show the QR sticker</button></details>` : '';
+  const hero = pageHero(crumbs('<span>Work equipment</span>'), 'Register', 'Work equipment', 'Every subcontractor item with its test, examination or calibration date. Each item has a QR sticker; scanning it opens the item here. Expired or quarantined items cannot be added to a safety document.');
+  shell('tools', hero, `<section class="wrap reg-wrap">
+    <div class="tfilters"><label class="f"><span>Search</span><input id="tq" type="search" placeholder="Number, description, serial" value="${esc(qs.get('q') || '')}"></label>
+      <label class="f"><span>Company</span><select id="tco">${opts(coOpts, 'All companies')}</select></label>
+      <label class="f"><span>Type</span><select id="tcat">${opts(catOpts, 'All types')}</select></label>
+      <label class="f"><span>Status</span><select id="tst">${opts(TOOL_STATUSES, 'All statuses')}</select></label></div>
+    <div class="doc-tools"><button type="button" class="btn ghost small" id="tPrint">Print QR stickers for the list shown</button><span class="tcount" id="tCount"></span></div>
+    ${addForm}
+    <div class="tablebox"><table class="reg tools-table"><thead><tr><th>Item no.</th><th>Status</th><th>Description</th><th>Type</th><th>Company</th><th>Check</th><th>Due</th><th>In use on</th></tr></thead><tbody id="tBody"></tbody></table></div></section>`);
+  if(MY_COMPANY) document.getElementById('tco').value = MY_COMPANY;
+  const g = id => document.getElementById(id);
+  let shown = [];
+  const draw = () => {
+    const q = g('tq').value.trim().toLowerCase(), co = g('tco').value, cat = g('tcat').value, st = g('tst').value;
+    const rank = t => ['Expired','Quarantined','Due soon','In date'].indexOf(toolStatus(t));
+    shown = STATE.tools.filter(t => (!co || t.company === co) && (!cat || t.cat === cat) && (!st || toolStatus(t) === st) && (!q || [t.id, t.desc, t.serial, t.tag, t.owner, t.cert].join(' ').toLowerCase().includes(q))).sort((a, b) => rank(a) - rank(b) || a.id.localeCompare(b.id));
+    g('tBody').innerHTML = shown.map(toolRow).join('') || '<tr><td colspan="8">No items match.</td></tr>';
+    g('tCount').textContent = `${shown.length} of ${STATE.tools.length} items`;
+  };
+  ['tq','tco','tcat','tst'].forEach(id => g(id).addEventListener('input', draw)); draw();
+  g('tBody').addEventListener('click', e => { if(e.target.closest('a')) return; const tr = e.target.closest('tr[data-href]'); if(tr) location.href = tr.dataset.href; });
+  g('tPrint').addEventListener('click', () => { if(shown.length) a4Open(stickerSheet(shown), `QR stickers · ${shown.length} items`); });
+  if(!g('tAdd')) return;
+  if(MY_COMPANY) g('t-co').value = MY_COMPANY;
+  g('t-cat').addEventListener('change', () => { const c = TOOL_CATS[g('t-cat').value]; g('t-months').value = c ? c.months : ''; g('t-hint').textContent = c ? `${c.check}; default ${c.months}` : ''; });
+  g('tAdd').addEventListener('click', () => {
+    const v = id => g(id).value.trim(), err = g('tErr');
+    const miss = [['t-cat','type'],['t-desc','description'],['t-co','company'],['t-serial','serial number'],['t-last','date of last check'],['t-months','interval']].filter(([id]) => !v(id)).map(x => x[1]);
+    if(miss.length){ err.textContent = `Enter the ${miss.join(', ')}.`; err.hidden = false; return; }
+    const id = `WE-${String(Math.max(0, ...STATE.tools.map(t => Number(t.id.slice(3)))) + 1).padStart(4,'0')}`;
+    STATE.tools.push({id, cat:v('t-cat'), desc:v('t-desc'), company:v('t-co'), owner:v('t-owner'), serial:v('t-serial'), tag:v('t-tag'), cert:v('t-cert'), last:v('t-last'), due:addMonths(v('t-last'), v('t-months')), quarantine:'', log:[[stamp(), ME.name, 'Item added to the register']]});
+    saveState(); location.href = toolUrl(id);
+  });
+}
+
+function toolPage(){
+  const t = toolById(new URLSearchParams(location.search).get('id'));
+  if(!t){ shell('tools', pageHero(crumbs(`<a href="${U('tools.html')}">Work equipment</a>`, '<span>Not found</span>'), 'Work equipment', 'Item not found', 'No item matches this number. Check the sticker or search the register.'), ''); return; }
+  document.title = `${t.id} · Work equipment`;
+  const c = TOOL_CATS[t.cat], st = toolStatus(t), dr = amDraft(), hit = dr && find(dr.doc), already = dr && dr.items.includes(t.id);
+  const addBox = hit && canAmend(hit.r) ? `<div class="panel action tadd"><h3>Amendment to ${esc(dr.doc)}</h3>
+    ${already ? `<p>This item is already on the amendment.</p>` : toolUsable(t) ? `<p>Add this item to the equipment amendment for ${esc(dr.doc)}.</p><button type="button" class="btn primary" id="tToDoc">Add to ${esc(dr.doc)}</button>` : `<p class="errors">This item is ${esc(st.toLowerCase())} and cannot be used. Choose another item.</p>`}
+    <a class="btn ghost small" href="${recUrl(dr.doc)}">Back to ${esc(dr.doc)}</a></div>` : '';
+  const edit = canEditTool(t) ? `<details class="panel action"><summary class="btn ghost small">Record a new check or quarantine</summary>
+    <div class="fgrid" style="margin-top:12px"><label class="f"><span>Date of check *</span><input id="e-last" type="date" max="${dayShift(0)}"></label>
+    <label class="f"><span>Interval, months *</span><input id="e-months" type="number" min="1" max="60" value="${c.months}"></label>
+    <label class="f"><span>Certificate or report no.</span><input id="e-cert" maxlength="40" value="${esc(t.cert)}"></label>
+    <label class="f"><span>Tag number</span><input id="e-tag" maxlength="30" value="${esc(t.tag)}"></label></div>
+    <button type="button" class="btn primary small" id="eSave">Save check</button>
+    <label class="f" style="margin-top:14px"><span>Quarantine reason</span><input id="e-q" maxlength="120" value="${esc(t.quarantine)}"></label>
+    <button type="button" class="btn ghost small" id="eQ">${t.quarantine ? 'Update quarantine' : 'Quarantine item'}</button>${t.quarantine ? ' <button type="button" class="btn ghost small" id="eRel">Return to service</button>' : ''}
+    <p class="errors" id="eErr" hidden></p></details>` : '';
+  const hero = pageHero(crumbs(`<a href="${U('tools.html')}">Work equipment</a>`, `<span>${esc(t.id)}</span>`), c.name, `${t.id} · ${t.desc}`, '');
+  shell('tools', hero, `<section class="wrap rec-grid"><div>
+    ${addBox}<div class="panel tstat ${st === 'In date' ? 'ok' : st === 'Due soon' ? 'warn' : 'bad'}"><b>${esc(st)}</b><span>${st === 'Expired' ? `${esc(c.check)} was due ${esc(fmtDate(t.due))}. Do not use.` : st === 'Quarantined' ? `Withdrawn: ${esc(t.quarantine)}. Do not use.` : `${esc(c.check)} due ${esc(fmtDate(t.due))}.`}</span></div>
+    ${fields([['Item no.', mono(t.id)], ['Status', chip(st)], ['Type', esc(c.name)], ['Description', esc(t.desc)], ['Company', esc(t.company)], ['Operative or holder', esc(t.owner)], ['Serial number', mono(t.serial)], ['Tag number', mono(t.tag)], ['Check required', esc(c.check)], ['Certificate or report no.', mono(t.cert)], ['Last check', esc(fmtDate(t.last))], ['Next due', esc(fmtDate(t.due))], ['In use on', (t.docs || []).map(link).join(' ')], ['Hazards added to the RAMS when used', esc(c.hz.join('; ')), 1]])}
+    ${edit}</div><aside>
+    <div class="panel"><h3>QR sticker</h3>${stickerHtml(t)}<button type="button" class="btn ghost small" id="tSticker" style="margin-top:12px">Print sticker</button></div>
+    <div class="panel"><h3>History</h3><ol class="log">${t.log.map(([at, who, m]) => `<li><time>${esc(shortStampFull(at))}</time><span>${esc(m)} · ${esc(who)}</span></li>`).join('')}</ol></div></aside></section>`);
+  const g = id => document.getElementById(id);
+  g('tSticker').addEventListener('click', () => a4Open(stickerSheet([t]), `QR sticker · ${t.id}`));
+  if(g('tToDoc')) g('tToDoc').addEventListener('click', () => { dr.items.push(t.id); amSave(dr); location.href = recUrl(dr.doc); });
+  const log = m => { t.log.push([stamp(), ME.name, m]); saveState(); location.reload(); };
+  if(g('eSave')) g('eSave').addEventListener('click', () => {
+    const d = g('e-last').value, m = g('e-months').value;
+    if(!d || !m){ g('eErr').textContent = 'Enter the date of the check and the interval.'; g('eErr').hidden = false; return; }
+    Object.assign(t, {last:d, due:addMonths(d, m), cert:g('e-cert').value.trim(), tag:g('e-tag').value.trim()});
+    log(`${c.check} recorded ${fmtDate(d)}, next due ${fmtDate(t.due)}${t.cert ? `, certificate ${t.cert}` : ''}`);
+  });
+  if(g('eQ')) g('eQ').addEventListener('click', () => { const q = g('e-q').value.trim(); if(!q){ g('eErr').textContent = 'Enter the quarantine reason.'; g('eErr').hidden = false; return; } t.quarantine = q; log(`Quarantined: ${q}`); });
+  if(g('eRel')) g('eRel').addEventListener('click', () => { t.quarantine = ''; log('Returned to service'); });
+}
+
+/* Panels on the safety document */
+function amendPanel(r){
+  const dr = amDraft(), mine = dr && dr.doc === r.id;
+  if(!canAmend(r)) return '';
+  if(!mine) return `<div class="panel action" id="amPanel"><h3>Need more equipment?</h3><p>Add work equipment to this document. The document is suspended until the issuing AP or SAP approves the change.</p><button type="button" class="btn primary small" id="amStart">Amend: add equipment</button></div>`;
+  const items = dr.items.map(toolById).filter(Boolean), {hz, ctl} = ramsFor(dr.items, r);
+  return `<div class="panel action" id="amPanel"><h3>Amendment: add equipment</h3>
+    <p>Scan each item's QR sticker with your phone camera, or enter its number.</p>
+    <div class="am-add"><input id="amId" placeholder="WE-0001" maxlength="12" autocomplete="off" inputmode="text"><button type="button" class="btn ghost small" id="amAdd">Add</button>${'BarcodeDetector' in window ? '<button type="button" class="btn ghost small" id="amScan">Scan in the app</button>' : ''}</div>
+    <video id="amVid" playsinline muted hidden></video><p class="errors" id="amErr" hidden></p>
+    ${items.length ? `<ul class="am-items">${items.map(t => `<li><span>${toolLink(t.id)} ${esc(t.desc)} · ${esc(t.company)}</span>${chip(toolStatus(t))}<button type="button" class="btn ghost small" data-amdel="${esc(t.id)}">Remove</button></li>`).join('')}</ul>` : '<p class="sh-none">No items added yet.</p>'}
+    ${hz.length ? `<h4 class="am-h">RAMS additions</h4><p><b>Hazards:</b> ${esc(hz.join('; '))}</p><ul class="am-ctl">${ctl.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : items.length ? '<p>No new hazards: the RAMS additions already cover these items.</p>' : ''}
+    <label class="f"><span>Why is the equipment needed? *</span><textarea id="amWhy" rows="2" maxlength="300"></textarea></label>
+    ${sigHtml('am', 'Competent person', ME.name)}
+    <div class="am-go"><button type="button" class="btn primary small" id="amSubmit">Submit and suspend the document</button><button type="button" class="btn ghost small" id="amCancel">Discard amendment</button></div></div>`;
+}
+function amendReview(r){
+  const a = pendingAmend(r); if(!a) return '';
+  const items = a.items.map(id => toolById(id) || {id, desc:'Not in the register', company:'', cat:''});
+  const list = `<ul class="am-items">${items.map(t => `<li><span>${toolLink(t.id)} ${esc(t.desc)}${t.company ? ` · ${esc(t.company)}` : ''}${t.cat ? ` · ${esc(TOOL_CATS[t.cat].check)} due ${esc(fmtDate(t.due))}${t.cert ? `, cert ${esc(t.cert)}` : ''}` : ''}</span>${t.cat ? chip(toolStatus(t)) : ''}</li>`).join('')}</ul>
+    ${a.hz.length ? `<p><b>RAMS additions, hazards:</b> ${esc(a.hz.join('; '))}</p><ul class="am-ctl">${a.ctl.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+    <p><b>Reason:</b> ${esc(a.reason)}</p><p class="saved">Requested by ${esc(personName(a.by))} at ${esc(shortStampFull(a.at))}.${a.state === 'Attending point of work' ? ` ${esc(personName(a.attendBy))} is attending the point of work (${esc(shortStampFull(a.attendAt))}).` : ''}</p>`;
+  if(!canReviewAmend(r)) return `<div class="panel"><h3>Equipment amendment: ${esc(a.state.toLowerCase())}</h3><p>The document is suspended until the issuing AP or SAP reviews the change. Do not use the new equipment until it is approved.</p>${list}</div>`;
+  const bad = items.filter(t => !t.cat || !toolUsable(t));
+  return `<div class="panel action" id="amRev"><h3>Review equipment amendment ${esc(a.id)}</h3>${list}
+    ${bad.length ? `<p class="errors">${bad.map(t => esc(t.id)).join(', ')} ${bad.length === 1 ? 'is' : 'are'} no longer in date. Decline, or ask for a replacement.</p>` : ''}
+    <label class="f"><span>Comment</span><textarea id="amNote" rows="2" maxlength="300"></textarea></label>
+    ${sigHtml('amR', roleName(), ME.name)}<p class="errors" id="amRErr" hidden></p>
+    <div class="am-go">${bad.length ? '' : '<button type="button" class="btn primary small" data-amr="approve">Approve and re-release</button>'}${a.state === 'Awaiting review' ? '<button type="button" class="btn ghost small" data-amr="attend">Investigate at point of work</button>' : ''}<button type="button" class="btn ghost small" data-amr="decline">Decline</button></div></div>`;
+}
+function wireAmend(r){
+  const g = id => document.getElementById(id), err = g('amErr');
+  if(g('amStart')) g('amStart').addEventListener('click', () => { amSave({doc:r.id, items:[]}); location.reload(); });
+  const add = raw => {
+    const m = String(raw || '').match(/WE-\d{4}/i), t = m && toolById(m[0]);
+    if(!t){ err.textContent = 'No item with that number.'; err.hidden = false; return false; }
+    if(!toolUsable(t)){ err.textContent = `${t.id} is ${toolStatus(t).toLowerCase()} and cannot be used.`; err.hidden = false; return false; }
+    const dr = amDraft(); if(!dr.items.includes(t.id)) dr.items.push(t.id); amSave(dr); location.reload(); return true;
+  };
+  if(g('amAdd')) g('amAdd').addEventListener('click', () => add(g('amId').value));
+  if(g('amId')) g('amId').addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); add(g('amId').value); } });
+  if(g('amScan')) g('amScan').addEventListener('click', async () => {
+    const v = g('amVid');
+    try {
+      const s = await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}}); v.srcObject = s; v.hidden = false; await v.play();
+      const det = new BarcodeDetector({formats:['qr_code']});
+      const tick = async () => { const c = await det.detect(v).catch(() => []); if(c.length){ s.getTracks().forEach(x => x.stop()); v.hidden = true; add(c[0].rawValue); } else requestAnimationFrame(tick); };
+      tick();
+    } catch(_){ err.textContent = 'The camera is not available. Use the phone camera or enter the number.'; err.hidden = false; }
+  });
+  document.querySelectorAll('[data-amdel]').forEach(b => b.addEventListener('click', () => { const dr = amDraft(); dr.items = dr.items.filter(x => x !== b.dataset.amdel); amSave(dr); location.reload(); }));
+  if(g('amCancel')) g('amCancel').addEventListener('click', () => { amSave(null); location.reload(); });
+  if(g('amSubmit')){
+    const pads = wireSigs(g('amPanel'));
+    g('amSubmit').addEventListener('click', () => {
+      const dr = amDraft(), why = g('amWhy').value.trim(), img = pads.am();
+      if(!dr.items.length || !why || !img){ err.textContent = !dr.items.length ? 'Add at least one item.' : 'Enter the reason and sign.'; err.hidden = false; return; }
+      const now = stamp(), {hz, ctl} = ramsFor(dr.items, r), to = r.ap || '';
+      const a = {id:`AM-${(r.amendments || []).length + 1}`, at:now, by:ME.id, items:dr.items, hz, ctl, reason:why, img, to, state:'Awaiting review'};
+      addEvent({op:'update', id:r.id, at:now, set:{status:'Suspended', amendments:[...(r.amendments || []), a], suspensions:[...(r.suspensions || []), {at:now, by:ME.id, action:'Suspended', reason:`Equipment amendment ${a.id}: ${dr.items.join(', ')}`}]}, lines:[`Suspended for equipment amendment ${a.id} by ${ME.name}: ${dr.items.join(', ')}. ${why}`]});
+      const saps = AP_LIST.filter(x => x.role === 'SAP' && x.status === 'Active').map(x => x.id);
+      notify(to ? [to] : saps, r.id, `${r.id} suspended: ${ME.name} asks to add ${dr.items.join(', ')}. Review needed.`);
+      amSave(null); location.replace(recUrl(r.id));
+    });
+  }
+  const rev = g('amRev'); if(!rev) return;
+  const pads = wireSigs(rev);
+  rev.querySelectorAll('[data-amr]').forEach(b => b.addEventListener('click', () => {
+    const act = b.dataset.amr, note = g('amNote').value.trim(), img = pads.amR(), e2 = g('amRErr'), now = stamp(), a = pendingAmend(r);
+    if(!img){ e2.textContent = 'Sign to record your decision.'; e2.hidden = false; return; }
+    if(act === 'decline' && !note){ e2.textContent = 'Enter the reason for declining in the comment.'; e2.hidden = false; return; }
+    const upd = x => r.amendments.map(y => y.id === a.id ? {...y, ...x} : y);
+    if(act === 'attend'){
+      addEvent({op:'update', id:r.id, at:now, set:{amendments:upd({state:'Attending point of work', attendBy:ME.id, attendAt:now, attendNote:note})}, lines:[`${a.id}: ${ME.name} attending the point of work before deciding${note ? `. ${note}` : ''}`]});
+      notify(a.by, r.id, `${r.id}: ${ME.name} is coming to the point of work to check the equipment. The document stays suspended.`);
+    } else {
+      const ok = act === 'approve';
+      const set = {status:'Live', amendments:upd({state: ok ? 'Approved' : 'Declined', decBy:ME.id, decAt:now, decNote:note, decImg:img}), suspensions:[...(r.suspensions || []), {at:now, by:ME.id, action:'Reinstated', reason:`Equipment amendment ${a.id} ${ok ? 'approved' : 'declined'}${note ? `: ${note}` : ''}`}]};
+      if(ok){ set.tools = [...new Set([...(r.tools || []), ...a.items])]; set.ramsAdd = [...(r.ramsAdd || []), ...a.hz.map(text => ({kind:'Hazard', text, am:a.id})), ...a.ctl.map(text => ({kind:'Control', text, am:a.id}))]; }
+      if(ok){ a.items.forEach(id => { const t = toolById(id); if(t) t.log.push([now, ME.name, `Approved for use on ${r.id} (${a.id})`]); }); saveState(); }
+      addEvent({op:'update', id:r.id, at:now, set, lines:[`${a.id} ${ok ? 'approved' : 'declined'} by ${ME.name}${note ? `: ${note}` : ''}. Document re-released${ok ? ` with ${a.items.join(', ')}` : ' without the extra equipment'}`]});
+      notify(a.by, r.id, ok ? `${r.id} re-released. ${a.items.join(', ')} approved for use.` : `${r.id} re-released without the extra equipment. Declined: ${note}`);
+    }
+    location.replace(recUrl(r.id));
+  }));
+}
+/* Section on page 2 of the printed document */
+function equipSheet(r){
+  const ts = (r.tools || []).map(id => toolById(id) || {id, desc:'', cat:''}), am = (r.amendments || []).filter(a => a.state === 'Approved');
+  if(!ts.length && !(r.ramsAdd || []).length) return '';
+  return `<h5>Work equipment added by amendment</h5><table class="sh-table"><thead><tr><th>Item</th><th>Description</th><th>Check due</th><th>Certificate</th></tr></thead><tbody>${ts.map(t => `<tr><td><b>${esc(t.id)}</b></td><td>${esc(t.desc)}</td><td>${esc(fmtDate(t.due))}</td><td>${esc(t.cert || '—')}</td></tr>`).join('')}</tbody></table>
+    ${(r.ramsAdd || []).length ? `<h5>RAMS additions</h5><ul class="sh-prec">${r.ramsAdd.map(x => `<li>${esc(x.kind)}: ${esc(x.text)} <small>(${esc(x.am)})</small></li>`).join('')}</ul>` : ''}
+    ${am.map(a => `<p class="sh-ce">${esc(a.id)} approved by <b>${esc(personName(a.decBy))}</b> at ${esc(shortStampFull(a.decAt))}${a.decNote ? `: ${esc(a.decNote)}` : ''}</p>`).join('')}`;
+}
+
 /* ---------- Start ---------- */
 window.addEventListener('error', ev => {
   let t = document.getElementById('appErr');
@@ -2878,10 +3146,13 @@ loadState();
 if(!STATE.precautions) STATE.precautions = PREC_SEED.map(p => ({...p}));
 if(!STATE.ruleRefs) STATE.ruleRefs = {};
 if(!STATE.opRequests) STATE.opRequests = seedOps();
+if(!STATE.tools) STATE.tools = seedTools();
+if(!STATE.notes) STATE.notes = [];
 saveState();
 loadEvents().forEach(applyEvent);
 normaliseDocs();
 syncRegisters();
+STATE.tools.forEach(t => { t.docs = allDocs().filter(d => HOLDING.includes(d.status) && (d.tools || []).includes(t.id)).map(d => d.id); });
 const page = document.body.dataset.page;
 if(page === 'print') printPage();
 else if(!ME) signInPage();
@@ -2901,6 +3172,8 @@ else if(page === 'requestrec') requestRecPage();
 else if(page === 'programme') programmePage();
 else if(page === 'clearance') clearancePage();
 else if(page === 'equipment') equipmentPage();
+else if(page === 'tools') toolsPage();
+else if(page === 'tool') toolPage();
 else if(page === 'registers') registersPage();
 else if(page === 'security') securityPage();
 else if(page === 'staff') staffPage();
