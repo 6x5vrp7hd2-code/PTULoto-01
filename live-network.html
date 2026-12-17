@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Live network · Controlink by Powertec</title>
+<link rel="icon" href="favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+/* Live network demo: the model decides what is live, dead or earthed; the drawing only shows it. */
+:root{--bg:#0B1016;--bg2:#10161E;--card:#141B24;--line:#28313C;--ink:#E8ECF1;--muted:#9AA5B1;--orange:#F58220;
+  --live:#E5484D;--lvlive:#F5A623;--dead:#5B6573;--earth:#2FBF71;--hvlock:#3B82F6;--lvlock:#EAB308}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Montserrat,system-ui,sans-serif}
+a{color:var(--orange)}
+header{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:14px max(16px,4vw);border-bottom:1px solid var(--orange);background:var(--bg2)}
+header h1{font-size:20px;margin:0;font-weight:700}
+header .sub{color:var(--muted);font-size:13px}
+header .sp{flex:1}
+.btn{font:600 14px Montserrat,sans-serif;color:var(--ink);background:transparent;border:1px solid #3A4552;padding:9px 14px;cursor:pointer;min-height:40px}
+.btn:hover{border-color:var(--orange)}
+.btn.primary{background:var(--orange);border-color:var(--orange);color:#111}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <a href="index.html" class="btn">← Controlink</a>
+  <div><h1>Live HV/LV network</h1><div class="sub">Demonstration · sample data centre scheme, not a real site</div></div>
+  <span class="sp"></span>
+  <label class="sub">Operator <input id="op" value="AP01" maxlength="20" style="width:90px;font:inherit;background:var(--card);color:var(--ink);border:1px solid var(--line);padding:6px"></label>
+  <button class="btn" id="undo">Undo last step</button>
+  <button class="btn" id="reset">Reset network</button>
+</header>
+
+<style>
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:0;min-height:calc(100vh - 70px)}
+@media (max-width:980px){.wrap{grid-template-columns:1fr}}
+.stage{overflow:auto;padding:12px;border-right:1px solid var(--line)}
+.stage .note{font-size:12.5px;color:var(--muted)}@media (min-width:981px){#swipe{display:none}}
+.stage svg{display:block;width:100%;min-width:980px;height:auto}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:12.5px;color:var(--muted);padding:4px 4px 10px}
+.legend i{display:inline-block;width:22px;height:4px;vertical-align:middle;margin-right:6px;border-radius:2px}
+.dev{cursor:pointer}
+.dev:hover .hit{stroke:var(--orange);stroke-width:2}
+.dev.sel .hit{stroke:var(--orange);stroke-width:3}
+.lbl{font:600 12px Montserrat,sans-serif;fill:#C9D2DC}
+.lbl.small{font-size:10.5px;font-weight:500;fill:var(--muted)}
+.lbl.big{font-size:14px;font-weight:700;fill:#E8ECF1}
+.wire{fill:none;stroke-linecap:round;stroke-linejoin:round;transition:stroke .25s}
+.lock text{font:700 9.5px 'JetBrains Mono',monospace;fill:#0B1016}
+.flash{animation:fl .6s ease 2}
+@keyframes fl{50%{opacity:.25}}
+</style>
+<div class="wrap">
+<section class="stage">
+  <p class="note" id="swipe" style="margin:0 4px 6px">On a phone, scroll the drawing sideways; the controls are below it.</p>
+  <div class="legend">
+    <span><i style="background:var(--live)"></i>Live HV</span>
+    <span><i style="background:var(--lvlive)"></i>Live LV</span>
+    <span><i style="background:var(--dead)"></i>Dead, not earthed</span>
+    <span><i style="background:var(--earth)"></i>Earthed</span>
+    <span>■ / ● filled = closed · hollow = open</span>
+    <span>Numbered tags = locks (blue HV, yellow LV)</span>
+  </div>
+  <svg id="sld" viewBox="0 0 1200 730" role="img" aria-label="Single line diagram of a sample data centre HV and LV network"></svg>
+</section>
+
+<style>
+aside{padding:16px;display:flex;flex-direction:column;gap:16px;background:var(--bg2)}
+.card{background:var(--card);border:1px solid var(--line);padding:14px}
+.card h2{font-size:15px;margin:0 0 8px}
+.card p{margin:6px 0;font-size:14px}
+.state{font-weight:700}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.msg{padding:10px 12px;font-size:14px;border-left:4px solid}
+.msg.bad{border-color:var(--live);background:rgba(229,72,77,.12)}
+.msg.ok{border-color:var(--earth);background:rgba(47,191,113,.10)}
+.msg.info{border-color:var(--orange);background:rgba(245,130,32,.10)}
+select{font:inherit;width:100%;background:var(--bg);color:var(--ink);border:1px solid var(--line);padding:8px;min-height:40px}
+ol.steps{margin:6px 0 0;padding-left:20px;font-size:13.5px}
+ol.steps li{margin:4px 0;color:var(--muted)}
+ol.steps li.done{color:var(--earth)}
+ol.steps li.next{color:var(--ink);font-weight:600}
+.log{list-style:none;margin:0;padding:0;max-height:300px;overflow:auto;font-size:13px}
+.log li{border-bottom:1px solid var(--line);padding:6px 0}
+.log time{font-family:'JetBrains Mono',monospace;color:var(--muted);font-size:12px;margin-right:6px}
+.log .r{color:var(--live)}
+.chk{display:flex;gap:8px;align-items:flex-start;font-size:13.5px;margin-top:8px}
+.note{font-size:12.5px;color:var(--muted)}
+</style>
+<aside>
+  <div class="card" id="panel">
+    <h2>Select a device</h2>
+    <p>Tap any breaker, switch, earth switch or generator on the drawing, or pick one here.</p>
+    <select id="pick"></select>
+  </div>
+  <div id="msg"></div>
+  <div class="card">
+    <h2>Sample switching schedule</h2>
+    <p class="note">Isolate and earth the HV cable between UPM-1 and UPM-2, keeping every LV board supplied. Each step goes through the same checks as a manual operation.</p>
+    <ol class="steps" id="steps"></ol>
+    <div class="acts"><button class="btn primary" id="next">Carry out next step</button></div>
+  </div>
+  <div class="card">
+    <h2>Try the safety checks</h2>
+    <ol class="steps" style="color:var(--muted)">
+      <li>Apply earth switch ES-C3 while the cable is live.</li>
+      <li>Start Generator 1, then close GCB-1 while LV-1 is fed from the grid.</li>
+      <li>Open VCB-1 and ACB-1, earth ES-T1, start Generator 1, close GCB-1, then close ACB-1: the generator would backfeed through the transformer onto the earth.</li>
+      <li>Lock a device, then try to operate it.</li>
+    </ol>
+  </div>
+  <div class="card">
+    <h2>Switching log</h2>
+    <ul class="log" id="log"></ul>
+  </div>
+  <p class="note">The diagram supports decisions; it never replaces proving dead at the point of work with an approved voltage indicator.</p>
+</aside>
+</div>
+
+<script>
+{
+/* ---------- Network model ----------
+   Nodes are electrical sections. Devices join two nodes (breakers, switches, transformers),
+   or sit on one node (earth switches). Sources energise their node when running. */
+const UP = [280, 600, 920];
+const N = {}; // node id -> {draw:[polyline points] | bus:[x1,x2,y], lv:bool, name}
+const D = {}; // device id -> {type, a, b, state, path, at, name, lv}
+const node = (id, name, draw, lv) => N[id] = {id, name, draw, lv:!!lv};
+const dev = (id, type, a, b, state, path, at, name, lv) => D[id] = {id, type, a, b, state, path, at, name, lv:!!lv, lock:null};
+
+node('srcA','Grid intake A',[[220,58],[220,70]]); node('srcB','Grid intake B',[[980,58],[980,70]]);
+node('busA','UMS01 section A',{bus:[100,560,190]}); node('busB','UMS01 section B',{bus:[640,1100,190]});
+node('c1','HV cable FCB1 – UPM-1',[[300,270],[300,330],[130,330],[130,430],[160,430]]);
+node('c2','HV cable UPM-1 – UPM-2',[[400,430],[480,430]]);
+node('c3','HV cable UPM-2 – UPM-3',[[720,430],[800,430]]);
+node('c4','HV cable UPM-3 – FCB2',[[1040,430],[1070,430],[1070,330],[900,330],[900,270]]);
+dev('ICBA','cb','srcA','busA',1,[[220,70],[220,190]],[220,130],'ICB-A (intake A)');
+dev('ICBB','cb','srcB','busB',0,[[980,70],[980,190]],[980,130],'ICB-B (intake B)');
+dev('BS','cb','busA','busB',1,[[560,190],[640,190]],[600,190],'Bus section');
+dev('FCB1','cb','busA','c1',1,[[300,190],[300,270]],[300,230],'FCB1');
+dev('FCB2','cb','busB','c4',1,[[900,190],[900,270]],[900,230],'FCB2');
+dev('ESC1','es','c1',null,0,[[130,380],[96,380]],[96,380],'ES-C1');
+dev('ESC2','es','c2',null,0,[[440,430],[440,470]],[440,470],'ES-C2');
+dev('ESC3','es','c3',null,0,[[760,430],[760,470]],[760,470],'ES-C3');
+dev('ESC4','es','c4',null,0,[[1070,380],[1104,380]],[1104,380],'ES-C4');
+const cable = ['c1','c2','c3','c4'];
+UP.forEach((x, i) => {
+  const n = i + 1, L = x - 120;
+  node(`u${n}`,`UPM-${n} busbar`,{bus:[x-60,x+60,430]});
+  node(`t${n}h`,`XFM01-${n} HV side`,[[x,520],[x,540]]);
+  node(`t${n}l`,`XFM01-${n} LV side`,[[x,600],[x,620]],1);
+  node(`lv${n}`,`LV board LV-${n}`,{bus:[x-80,x+140,690]},1);
+  node(`g${n}`,`Generator ${n}`,[[x+110,606],[x+110,624]],1);
+  dev(`U${n}M1`,'sw',cable[i],`u${n}`,1,[[L,430],[x-60,430]],[L+30,430],`UPM-${n} MCS1`);
+  dev(`U${n}M2`,'sw',`u${n}`,cable[i+1],n === 2 ? 0 : 1,[[x+60,430],[x+120,430]],[x+90,430],`UPM-${n} MCS2${n === 2 ? ' (normal open point)' : ''}`);
+  dev(`VCB${n}`,'cb',`u${n}`,`t${n}h`,1,[[x,430],[x,520]],[x,475],`VCB-${n}`);
+  dev(`ES${n}`,'es',`t${n}h`,null,0,[[x,530],[x+38,530]],[x+38,530],`ES-T${n}`);
+  dev(`TX${n}`,'tx',`t${n}h`,`t${n}l`,1,[[x,540],[x,600]],[x,570],`XFM01-${n}`);
+  dev(`ACB${n}`,'cb',`t${n}l`,`lv${n}`,1,[[x,620],[x,690]],[x,655],`ACB-${n} (LV incomer)`,1);
+  dev(`GCB${n}`,'cb',`g${n}`,`lv${n}`,0,[[x+110,624],[x+110,690]],[x+110,657],`GCB-${n}`,1);
+  dev(`GEN${n}`,'gen',`g${n}`,null,0,null,[x+110,585],`Generator ${n}`,1);
+});
+const SRC = [['srcA',() => 1,'Grid A'],['srcB',() => 1,'Grid B'],['g1',() => D.GEN1.state,'Generator 1'],['g2',() => D.GEN2.state,'Generator 2'],['g3',() => D.GEN3.state,'Generator 3']];
+const INIT = JSON.stringify(Object.fromEntries(Object.values(D).map(d => [d.id, {state:d.state, lock:d.lock}])));
+
+/* ---------- Topology processor ---------- */
+function analyse(over){
+  const st = id => over && id in over ? over[id] : D[id].state;
+  const adj = {}; Object.keys(N).forEach(k => adj[k] = []);
+  Object.values(D).forEach(d => { if((d.type === 'cb' || d.type === 'sw' || d.type === 'tx') && st(d.id)){ adj[d.a].push(d.b); adj[d.b].push(d.a); } });
+  const reach = start => { const seen = new Set(start), q = [...start]; while(q.length){ const n = q.pop(); adj[n].forEach(m => { if(!seen.has(m)){ seen.add(m); q.push(m); } }); } return seen; };
+  const fed = {}; // node -> list of supplies reaching it
+  SRC.forEach(([n, on, name]) => {
+    const running = over && ('GEN' + n.slice(1)) in over && n.startsWith('g') ? over['GEN' + n.slice(1)] : on();
+    if(running) reach([n]).forEach(k => (fed[k] = fed[k] || []).push(name));
+  });
+  const earthed = reach(Object.values(D).filter(d => d.type === 'es' && st(d.id)).map(d => d.a));
+  return {fed, live:new Set(Object.keys(fed)), earthed};
+}
+let A = analyse();
+
+/* Checks applied to every operation, manual or scheduled */
+function check(d, to){
+  if(d.lock) return `${d.name} is locked off with lock ${d.lock}. Remove the lock before operating it.`;
+  if(d.type === 'es' && to === 1 && A.live.has(d.a)) return `${N[d.a].name} is live. An earth cannot be applied to a live section.`;
+  if(d.type === 'es' && to === 0 && d.lock) return `${d.name} is locked.`;
+  const after = analyse({[d.id]:to});
+  const both = [...after.live].filter(n => after.earthed.has(n));
+  if(both.length){ const pts = Object.values(D).filter(e => e.type === 'es' && e.state && both.includes(e.a)); return `Refused: this would energise onto the earth applied at ${pts.map(e => `${e.name} (${N[e.a].name})`).join(' and ')}.`; }
+  const multi = n => after.live.has(n) && new Set(after.fed[n]).size > 1, par = [d.b, d.a].find(n => n && multi(n)) || [...after.live].find(multi);
+  if(par) return `Refused: this would parallel ${[...new Set(after.fed[par])].join(' and ')} at ${N[par].name}. Synchronising is not modelled in this demo.`;
+  return null;
+}
+function lostSupply(after){
+  return ['lv1','lv2','lv3'].filter(n => A.live.has(n) && !after.live.has(n)).map(n => N[n].name);
+}
+
+/* ---------- Drawing ---------- */
+const svg = document.getElementById('sld'), NS = 'http://www.w3.org/2000/svg';
+const el = (t, a, p) => { const e = document.createElementNS(NS, t); for(const k in a) e.setAttribute(k, a[k]); (p || svg).appendChild(e); return e; };
+const colour = n => A.earthed.has(n) ? 'var(--earth)' : A.live.has(n) ? (N[n].lv ? 'var(--lvlive)' : 'var(--live)') : 'var(--dead)';
+const pts = p => p.map(q => q.join(',')).join(' ');
+let sel = null;
+function draw(){
+  svg.innerHTML = '';
+  el('text', {x:330, y:178, class:'lbl big'}, svg).textContent = 'UMS01 HV switchboard';
+  Object.values(N).forEach(n => {
+    if(n.draw.bus){ const [x1, x2, y] = n.draw.bus; el('line', {x1, y1:y, x2, y2:y, class:'wire', stroke:colour(n.id), 'stroke-width':8}); }
+    else el('polyline', {points:pts(n.draw), class:'wire', stroke:colour(n.id), 'stroke-width':n.id.startsWith('c') ? 4 : 4});
+  });
+  Object.values(D).forEach(d => {
+    if(!d.path) return;
+    const [p, q] = [d.path[0], d.path[d.path.length - 1]], m = d.at;
+    if(d.type === 'es'){ el('line', {x1:p[0], y1:p[1], x2:m[0], y2:m[1], class:'wire', stroke:d.state ? 'var(--earth)' : 'var(--dead)', 'stroke-width':3}); return; }
+    const ca = colour(d.a), cb = colour(d.b);
+    el('polyline', {points:pts([p, m]), class:'wire', stroke:ca, 'stroke-width':4});
+    el('polyline', {points:pts([m, q]), class:'wire', stroke:d.state ? ca : cb, 'stroke-width':4});
+  });
+  // sources
+  [['srcA',220,'Grid A'],['srcB',980,'Grid B']].forEach(([id, x, t]) => { el('circle', {cx:x, cy:40, r:18, fill:'var(--bg2)', stroke:'var(--live)', 'stroke-width':3}); el('text', {x:x-5, y:46, class:'lbl'}).textContent = '~'; el('text', {x:x+26, y:45, class:'lbl'}).textContent = t; });
+  UP.forEach((x, i) => {
+    const n = i + 1;
+    el('text', {x:x-26, y:398, class:'lbl big'}).textContent = `UPM-${n}`;
+    el('text', {x:x-78, y:712, class:'lbl'}).textContent = `LV-${n} main board`;
+  });
+  // devices
+  Object.values(D).forEach(d => {
+    const [x, y] = d.at, g = el('g', {class:'dev' + (sel === d.id ? ' sel' : ''), tabindex:0, role:'button', 'aria-label':`${d.name}, ${stateText(d)}`});
+    g.addEventListener('click', () => choose(d.id)); g.addEventListener('keydown', e => { if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); choose(d.id); } });
+    const fill = d.state ? '#E8ECF1' : 'var(--bg)';
+    if(d.type === 'cb') el('rect', {x:x-12, y:y-12, width:24, height:24, fill, stroke:'#E8ECF1', 'stroke-width':2, class:'hit'}, g);
+    if(d.type === 'sw') el('circle', {cx:x, cy:y, r:12, fill, stroke:'#E8ECF1', 'stroke-width':2, class:'hit'}, g);
+    if(d.type === 'tx'){ el('circle', {cx:x, cy:y-9, r:13, fill:'none', stroke:colour(d.a), 'stroke-width':3, class:'hit'}, g); el('circle', {cx:x, cy:y+9, r:13, fill:'none', stroke:colour(d.b), 'stroke-width':3}, g); }
+    if(d.type === 'es'){
+      el('rect', {x:x-14, y:y-6, width:28, height:24, fill:'transparent', class:'hit', stroke:'none'}, g);
+      const c = d.state ? 'var(--earth)' : 'var(--muted)';
+      [[14,0],[9,6],[4,12]].forEach(([w, dy]) => el('line', {x1:x-w, y1:y+dy, x2:x+w, y2:y+dy, stroke:c, 'stroke-width':d.state ? 3 : 2}, g));
+    }
+    if(d.type === 'gen'){
+      el('circle', {cx:x, cy:y, r:18, fill:d.state ? 'rgba(245,166,35,.25)' : 'var(--bg)', stroke:d.state ? 'var(--lvlive)' : 'var(--muted)', 'stroke-width':3, class:'hit'}, g);
+      el('text', {x:x-6, y:y+5, class:'lbl'}, g).textContent = 'G';
+    }
+    const left = d.id === 'ESC1', lx = d.type === 'es' ? (left ? x - 18 : x + 18) : d.type === 'gen' ? x + 24 : d.type === 'sw' ? x : x + 16, ly = d.type === 'es' ? y + 10 : d.type === 'sw' ? y + 30 : y - 14;
+    if(d.type !== 'tx') el('text', {x:lx, y:ly, class:'lbl small', 'text-anchor':left ? 'end' : d.type === 'sw' ? 'middle' : 'start'}, g).textContent = d.name.replace(/ \(.*\)/, '').replace(/^UPM-\d /, '');
+    else el('text', {x:x+18, y:y+4, class:'lbl small'}, g).textContent = d.name;
+    if(d.lock){
+      const lg = el('g', {class:'lock'}, g), bx = d.type === 'sw' ? x - 17 : x - 30, by = d.type === 'sw' ? y - 34 : y + 14;
+      el('rect', {x:bx, y:by, width:34, height:15, rx:3, fill:d.lv ? 'var(--lvlock)' : 'var(--hvlock)'}, lg);
+      el('text', {x:bx + 4, y:by + 11}, lg).textContent = d.lock;
+    }
+  });
+}
+const stateText = d => d.type === 'es' ? (d.state ? 'applied' : 'removed') : d.type === 'gen' ? (d.state ? 'running' : 'stopped') : d.type === 'tx' ? 'in service' : (d.state ? 'closed' : 'open');
+
+/* ---------- Panel, log, actions ---------- */
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let log = [], history = [], lockNo = 41;
+const save = () => { try { localStorage.setItem('ctl-live-v1', JSON.stringify({s:Object.fromEntries(Object.values(D).map(d => [d.id, {state:d.state, lock:d.lock}])), log, lockNo, step})); } catch(_){} };
+function load(){ try { const v = JSON.parse(localStorage.getItem('ctl-live-v1') || 'null'); if(!v) return; Object.entries(v.s).forEach(([k, x]) => { if(D[k]) Object.assign(D[k], x); }); log = v.log || []; lockNo = v.lockNo || 41; step = v.step || 0; } catch(_){} }
+const snap = () => JSON.stringify({s:Object.fromEntries(Object.values(D).map(d => [d.id, {state:d.state, lock:d.lock}])), lockNo, step});
+function say(kind, text){ $('msg').innerHTML = text ? `<div class="msg ${kind}">${esc(text)}</div>` : ''; }
+function record(text, refused){
+  const t = new Date().toLocaleTimeString('en-GB');
+  log.unshift({t, op:$('op').value.trim() || 'Operator', text, refused:!!refused});
+  $('log').innerHTML = log.map(l => `<li><time>${esc(l.t)}</time><b>${esc(l.op)}</b> · <span class="${l.refused ? 'r' : ''}">${esc(l.text)}</span></li>`).join('') || '<li class="note">No operations yet.</li>';
+}
+function apply(id, change){
+  const d = D[id];
+  if(change === 'lock' || change === 'unlock'){
+    if(change === 'lock'){
+      if((d.type === 'cb' || d.type === 'sw') && d.state) return refuse(`${d.name} must be open before it is locked.`);
+      if(d.type === 'es' && !d.state) return refuse(`Apply ${d.name} before locking it.`);
+      history.push(snap()); d.lock = `L${String(lockNo++).padStart(3,'0')}`; ok(`${d.name} locked with ${d.lock}.`);
+    } else { history.push(snap()); ok(`Lock ${d.lock} removed from ${d.name}.`); d.lock = null; }
+    return done();
+  }
+  const to = d.state ? 0 : 1, why = check(d, to);
+  if(why) return refuse(why);
+  if(d.type === 'es' && to === 1 && !$('pd')?.checked) return refuse(`Confirm that ${N[d.a].name} has been proved dead at the point of work before applying ${d.name}.`);
+  const after = analyse({[d.id]:to}), lost = lostSupply(after);
+  history.push(snap()); d.state = to;
+  ok(`${d.name} ${stateText(d)}.${lost.length ? ` Supply lost to ${lost.join(', ')}.` : ''}`);
+  return done();
+}
+function refuse(text){ say('bad', text); record(text, true); flashSel(); save(); return false; }
+function ok(text){ say('ok', text); record(text); }
+function done(){ A = analyse(); draw(); panel(); steps(); save(); return true; }
+function flashSel(){ const g = svg.querySelector('.dev.sel'); if(g){ g.classList.remove('flash'); void g.getBBox(); g.classList.add('flash'); } }
+function choose(id){ sel = id; $('pick').value = id; say('', ''); draw(); panel(); }
+function panel(){
+  const p = $('panel');
+  if(!sel){ p.querySelector('h2').textContent = 'Select a device'; return; }
+  const d = D[sel], live = n => A.live.has(n) ? `live (${[...new Set(A.fed[n])].join(', ')})` : A.earthed.has(n) ? 'dead and earthed' : 'dead, not earthed';
+  let acts = '';
+  if(d.type === 'cb' || d.type === 'sw') acts = `<button class="btn primary" data-a="op">${d.state ? 'Open' : 'Close'} ${esc(d.name.replace(/ \(.*\)/, ''))}</button>`;
+  if(d.type === 'gen') acts = `<button class="btn primary" data-a="op">${d.state ? 'Stop' : 'Start'} generator</button>`;
+  if(d.type === 'es') acts = `${d.state ? '' : `<label class="chk"><input type="checkbox" id="pd"> ${esc(N[d.a].name)} proved dead at the point of work with an approved voltage indicator</label>`}<button class="btn primary" data-a="op">${d.state ? 'Remove' : 'Apply'} earth</button>`;
+  if(d.type !== 'tx' && d.type !== 'gen') acts += d.lock ? `<button class="btn" data-a="unlock">Remove lock ${esc(d.lock)}</button>` : `<button class="btn" data-a="lock">Apply lock</button>`;
+  p.innerHTML = `<h2>${esc(d.name)}</h2>
+    <p>State: <span class="state">${esc(stateText(d))}</span>${d.lock ? ` · locked <b>${esc(d.lock)}</b>` : ''}</p>
+    <p class="note">${d.b ? `${esc(N[d.a].name)}: ${esc(live(d.a))}<br>${esc(N[d.b].name)}: ${esc(live(d.b))}` : `${esc(N[d.a].name)}: ${esc(live(d.a))}`}</p>
+    <div class="acts">${acts}</div>
+    <p style="margin-top:12px"><select id="pick">${pickOpts()}</select></p>`;
+  $('pick').value = sel; $('pick').addEventListener('change', e => choose(e.target.value));
+  p.querySelectorAll('[data-a]').forEach(b => b.addEventListener('click', () => apply(sel, b.dataset.a === 'op' ? 'op' : b.dataset.a)));
+}
+const pickOpts = () => '<option value="">Choose a device</option>' + Object.values(D).filter(d => d.type !== 'tx').map(d => `<option value="${d.id}">${esc(d.name)}</option>`).join('');
+
+/* Sample switching schedule */
+const PLAN = [
+  ['U2M2','op','Close UPM-2 MCS2 (normal open point) to feed UPM-2 from UPM-3'],
+  ['U1M2','op','Open UPM-1 MCS2'],
+  ['U2M1','op','Open UPM-2 MCS1'],
+  ['U1M2','lock','Lock UPM-1 MCS2 open'],
+  ['U2M1','lock','Lock UPM-2 MCS1 open'],
+  ['ESC2','op','Prove dead and apply earth ES-C2'],
+  ['ESC2','lock','Lock ES-C2 applied']
+];
+let step = 0;
+function steps(){
+  $('steps').innerHTML = PLAN.map((s, i) => `<li class="${i < step ? 'done' : i === step ? 'next' : ''}">${esc(s[2])}</li>`).join('');
+  $('next').disabled = step >= PLAN.length; $('next').textContent = step >= PLAN.length ? 'Schedule complete' : 'Carry out next step';
+}
+$('next').addEventListener('click', () => {
+  const [id, act] = PLAN[step]; sel = id; draw(); panel();
+  if(id === 'ESC2' && act === 'op'){ const c = $('pd'); if(c) c.checked = true; }
+  const st = step; step++;
+  if(!apply(id, act)) step = st; else { record(`Schedule step ${st + 1} complete`); steps(); save(); }
+});
+$('undo').addEventListener('click', () => {
+  const h = history.pop(); if(!h){ say('info', 'Nothing to undo.'); return; }
+  const v = JSON.parse(h); Object.entries(v.s).forEach(([k, x]) => Object.assign(D[k], x)); lockNo = v.lockNo; step = v.step;
+  record('Last step undone'); say('info', 'Last step undone.'); done();
+});
+$('reset').addEventListener('click', () => {
+  Object.entries(JSON.parse(INIT)).forEach(([k, x]) => Object.assign(D[k], x));
+  lockNo = 41; step = 0; history = []; log = []; sel = null; say('info', 'Network reset to normal running.'); record('Network reset to normal running'); A = analyse(); draw(); steps(); save();
+  $('panel').innerHTML = `<h2>Select a device</h2><p>Tap any breaker, switch, earth switch or generator on the drawing, or pick one here.</p><select id="pick">${pickOpts()}</select>`;
+  $('pick').addEventListener('change', e => choose(e.target.value));
+});
+
+load(); A = analyse();
+$('pick').innerHTML = pickOpts(); $('pick').addEventListener('change', e => choose(e.target.value));
+$('log').innerHTML = log.length ? log.map(l => `<li><time>${esc(l.t)}</time><b>${esc(l.op)}</b> · <span class="${l.refused ? 'r' : ''}">${esc(l.text)}</span></li>`).join('') : '<li class="note">No operations yet.</li>';
+draw(); steps();
+}
+</script>
+</body>
+</html>

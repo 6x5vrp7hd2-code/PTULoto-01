@@ -245,7 +245,7 @@ function shell(page, heroHtml, mainHtml){
   const primary = (href,label,key) => `<a class="menu-primary" href="${U(href)}"${key===page?' aria-current="page"':''}>${label}</a>`;
   const reqLinks = [['requests.html','Document requests','requests'],['isolation-requests.html','Isolation requests','irlist'],['energisation-requests.html','Energisation requests','erlist'],['request-new.html','New document request','requestnew'],['op-request-new.html?kind=IR','New isolation request','opnewIR'],['op-request-new.html?kind=ER','New energisation request','opnewER']];
   const nav = `${primary('registers.html','Control centre','registers')}
-    ${group('Daily operational control', [['programme.html','Daily programme','programme'],['clearance.html','Clearance deadlines','clearance'],['equipment.html','Equipment availability','equipment'],['tools.html','Work equipment and QR stickers','tools']])}
+    ${group('Daily operational control', [['programme.html','Daily programme','programme'],['clearance.html','Clearance deadlines','clearance'],['equipment.html','Equipment availability','equipment'],['tools.html','Work equipment and QR stickers','tools'],['live-network.html','Live HV/LV network (demo)','live']])}
     ${group('Requests', reqLinks)}
     ${primary('expired.html','Expired documents','expired')}
     ${group('Safety documents', [...(STAFF ? [['new.html','New safety document','new']] : []),['hvptw.html','HV permit to work','hvptw'],['lvptw.html','LV permit to work','lvptw'],['sft.html','Sanction for test','sft'],['loa.html','Limitation of access','loa'],['precautions.html','Additional precautions','precautions']])}
