@@ -1,4 +1,4 @@
-/* Controlink by Powertec, shared script, Version 12.
+/* Controllink by Powertec, shared script, Version 12.
    Every page loads this file. It draws the header, menu and footer, then builds the page
    named in <body data-page="...">. Records are initial example records for testing and must be
    replaced with verified site records before operational use.
@@ -262,7 +262,7 @@ function shell(page, heroHtml, mainHtml){
   <div class="menu" id="menu" hidden role="dialog" aria-label="Menu">
     <div class="top"><a class="site-mark" href="${U('index.html')}" aria-label="Powertec home page"><img src="mark.png" alt="Powertec"></a><button class="menu-btn" id="closeMenu" aria-label="Close menu">${I.close}</button></div>
     <nav aria-label="Main navigation">${nav}</nav>
-    <p class="note">Controlink by Powertec</p>
+    <p class="note">Controllink by Powertec</p>
   </div>
   ${heroHtml}
   <main>${page === 'home' ? '' : '<div class="wrap universal-back"><button type="button" class="back-nav" id="pageBack" aria-label="Go back to the previous page">← Back</button></div>'}${mainHtml}</main>
@@ -274,7 +274,7 @@ function shell(page, heroHtml, mainHtml){
       <div class="foot-col"><h3>Safety documents</h3><a href="${U('hvptw.html')}">HV permit to work</a><a href="${U('lvptw.html')}">LV permit to work</a><a href="${U('sft.html')}">Sanction for test</a><a href="${U('loa.html')}">Limitation of access</a><a href="${U('precautions.html')}">Additional precautions</a></div>
       <div class="foot-col"><h3>Resources</h3><a href="${U('lv-schematic.html')}">Drawings</a><a href="${U('expired.html')}">Expired documents</a><a href="${U('procedure.html')}">Procedure</a><a href="${U('guide.html')}">System process &amp; application</a><a href="${U('guide-demo-video.html')}">Video 1 · Site set up</a><a href="${U('guide-app-video.html')}">Video 2 · App system &amp; process</a><a href="${U('guide-equipment-video.html')}">Video 3 · Equipment &amp; live network</a><a href="${U('rules.html')}">Site safety rules</a><a href="${U('firstaid.html')}">First aid</a><a href="${U('security.html')}">Cybersecurity &amp; information assurance</a></div>`}
     </div>
-    <p class="foot-legal">© 2012 Powertec Utilities Ltd. Registered in England &amp; Wales, company no. 08197024. Controlink by Powertec, Version 16.1. Records require site verification before operational use.</p>
+    <p class="foot-legal">© 2012 Powertec Utilities Ltd. Registered in England &amp; Wales, company no. 08197024. Controllink by Powertec, Version 16.2. Records require site verification before operational use.</p>
   </div></footer>${roleBar()}`;
   wireRoleBar();
   const back = document.getElementById('pageBack');
@@ -347,14 +347,14 @@ function home(){
     : `<a class="btn primary" href="${U('requests.html')}">Review requests ${I.arrow}</a>${STAFF ? `<a class="btn ghost" href="${U('new.html')}">New safety document</a>` : ''}`;
   const hero = `
   <section class="hero home"><div class="wrap">
-    <div class="intro" id="intro" aria-label="Controlink by Powertec" title="Tap to skip">
+    <div class="intro" id="intro" aria-label="Controllink by Powertec" title="Tap to skip">
       <div class="intro-face i-pt" aria-hidden="true"><img src="logo-stack.png" alt="" class="i-pt-logo"><div class="i-pt-services">UTILITIES <span>|</span> CRITICAL INFRASTRUCTURE <span>|</span> TRAINING</div></div>
       <div class="intro-face i-ctl" aria-hidden="true">${CTL_LOCKUP}</div>
       <div class="intro-face i-wel">
-        <div class="wel-brand">${CTL_MARK}<span>controlink <small>by powertec</small></span></div>
+        <div class="wel-brand">${CTL_MARK}<span>controllink <small>by powertec</small></span></div>
         <div class="wel-main"><button type="button" class="avatar wel-photo" id="myPhoto" title="Add or change your photograph">${avatar(ME.id)}</button>
           <div class="wel-text"><span class="wel-hi">${greeting()},</span><h1 class="wel-name">${esc(shortName(ME))}</h1><span class="wel-role">${esc(roleName())}</span></div></div>
-        <p class="wel-line">Welcome to Controlink</p>
+        <p class="wel-line">Welcome to Controllink</p>
         <div class="wel-stats">${stat('registers.html', live, 'Documents in force')}${STAFF ? stat('registers.html', pending, 'Prepared, awaiting issue', true) : ''}${stat('requests.html', openReq, ROLE === 'requester' ? 'Your open document requests' : 'Document requests open', true)}${stat('isolation-requests.html', openOp, ROLE === 'requester' ? 'Your open isolation and energisation requests' : 'Isolation and energisation requests open', true)}</div>
         <div class="wel-actions">${primary}<a class="btn ghost" href="${U('programme.html')}">Today's programme</a></div>
       </div>
@@ -655,7 +655,7 @@ function record(){
     body = fields([['AP no.',mono(r.id)],['Name',esc(r.name)],['Role',esc(r.role)],['Company',esc(r.company)],['Status',chip(r.status)],['Credentials',`<a class="plink txt" href="${U('staff.html')}?q=${encodeURIComponent(r.name)}">View in the staff credentials back office</a>`,1]]);
     side = `<div class="panel cppanel"><h3>Contact</h3>${personCard(r,'ap',false)}</div><div class="panel"><h3>Documents issued or cancelled</h3>${docs.length ? linkList(docs.map(d => d.id)) : '<p>None recorded</p>'}</div>`;
   }
-  document.title = `${r.id} · Controlink by Powertec`;
+  document.title = `${r.id} · Controllink by Powertec`;
   const hero = `<section class="hero"><span class="orb" aria-hidden="true"></span><div class="wrap">
     <nav class="crumbs"><a href="${U('index.html')}">Home</a><span>/</span><a href="${U(p.file)}">${p.title}</a><span>/</span><span>${esc(r.id)}</span></nav>
     <div class="rec-head"><div><div class="rec-id">${esc(r.id)}${r.local ? ' · issued on this device' : ''}</div><h1 style="font-size:clamp(28px,4.4vw,46px)">${esc(title)}</h1></div>${r.status ? chip(r.status) : ''}</div>
@@ -1850,7 +1850,7 @@ function requestRecPage(){
   const qs = new URLSearchParams(location.search), r = reqById(qs.get('id'));
   if(!r){ shell('requests', pageHero(crumbs(`<a href="${U('requests.html')}">Document requests</a>`), 'Request', 'Request not found', 'Open the register and select a request.'), ''); return; }
   const chk = reqCheck(r), hard = unresolvedHard(r, chk), open = OPEN_STATUSES.includes(r.status);
-  document.title = `${r.id} · Controlink by Powertec`;
+  document.title = `${r.id} · Controllink by Powertec`;
   const hero = `<section class="hero"><span class="orb" aria-hidden="true"></span><div class="wrap">
     <nav class="crumbs"><a href="${U('index.html')}">Home</a><span>/</span><a href="${U('requests.html')}">Document requests</a><span>/</span><span>${esc(r.id)}</span></nav>
     <div class="rec-head"><div><div class="rec-id">${esc(r.id)}</div><h1 style="font-size:clamp(28px,4.4vw,46px)">${esc(r.work)}</h1></div>${chip(r.status)}</div>
@@ -2082,7 +2082,7 @@ function guidePage(){
 }
 
 /* ==========================================================================================
-   Version 14 · Controlink by Powertec
+   Version 14 · Controllink by Powertec
    Electronic safety documents, e-signatures, rule checks, isolation and energisation requests,
    additional precautions register, site rule references, A4 print.
    ========================================================================================== */
@@ -2207,7 +2207,7 @@ function precList(d){
 function docSheet(r, set){
   const S = r.sigs || {}, loa = set === 'loa', sft = set === 'sft';
   const rec = recipientId(r), issuer = S.issue ? S.issue.name : r.ap ? personName(r.ap) : '';
-  const head = (n) => `<header class="sh-head"><div><b>${DOC_TITLE[set]}</b><small>Controlink by Powertec · site electrical safety rules apply</small></div><div class="sh-no"><small>No.</small><b>${esc(r.id)}</b></div></header>`;
+  const head = (n) => `<header class="sh-head"><div><b>${DOC_TITLE[set]}</b><small>Controllink by Powertec · site electrical safety rules apply</small></div><div class="sh-no"><small>No.</small><b>${esc(r.id)}</b></div></header>`;
   const foot = (n) => `<footer class="sh-foot"><span>${esc(r.id)} · ${DOC_TITLE[set]}</span><span>Page ${n} of 2</span></footer>`;
   const dur = `<div class="sh-dur"><span>Task duration</span><b>${esc(shortStampFull(r.start))}</b><span>to</span><b>${esc(shortStampFull(r.expiry))}</b></div>`;
   const to = `<div class="sh-line"><small>Issued by</small><b>${esc(issuer || '—')}</b><small>To</small><b>${esc(personName(rec) || '—')}</b></div>`;
@@ -2255,7 +2255,7 @@ function docSheet(r, set){
     ${(r.suspensions || []).length ? `<h5>Suspensions</h5><ul class="sh-prec">${r.suspensions.map(t => `<li>${esc(shortStampFull(t.at))}: ${esc(t.action)} by ${esc(personName(t.by))}${t.reason ? ` · ${esc(t.reason)}` : ''}</li>`).join('')}</ul>` : ''}
     ${r.xref ? `<p class="sh-ce">Cross-referenced to ${esc(r.xref)} (another working party).</p>` : ''}
     ${langSheet(r)}
-    <p class="sh-aid">First aid for electric shock: see the First aid page in Controlink.</p>`;
+    <p class="sh-aid">First aid for electric shock: see the First aid page in Controllink.</p>`;
   return `<div class="sheets"><article class="sheet">${head(1)}${dur}<h4>1. Issue</h4>${p1}${foot(1)}</article><article class="sheet">${head(2)}${p2}${foot(2)}</article></div>`;
 }
 const shortStampFull = s => s ? `${fmtDate(s)} ${String(s).slice(11)}` : '—';
@@ -2603,7 +2603,7 @@ function opNewPage(){
 }
 function opSheet(o){
   const K = OPK[o.kind], S = o.sigs || {};
-  return `<div class="sheets"><article class="sheet"><header class="sh-head"><div><b>${K.name}</b><small>Controlink by Powertec</small></div><div class="sh-no"><small>No.</small><b>${esc(o.id)}</b></div></header>
+  return `<div class="sheets"><article class="sheet"><header class="sh-head"><div><b>${K.name}</b><small>Controllink by Powertec</small></div><div class="sh-no"><small>No.</small><b>${esc(o.id)}</b></div></header>
     <div class="sh-dur"><span>Required</span><b>${esc(shortStampFull(o.from))}</b><span>to</span><b>${esc(shortStampFull(o.until))}</b></div>
     <h4>1. Request</h4><div class="sh-line"><small>Company</small><b>${esc(o.company)}</b><small>Requested by</small><b>${esc(o.by)}</b></div>
     <h5>Equipment</h5><p class="sh-text">${esc(o.equip.map(eqName).join(', '))}</p>
@@ -2701,7 +2701,7 @@ function opRecPage(){
 function printPage(){
   const id = new URLSearchParams(location.search).get('id') || '', hit = find(id), o = opById(id);
   const sheet = hit && DOC_SETS.includes(hit.set) ? docSheet(hit.r, hit.set) : o ? opSheet(o) : '<p>Record not found.</p>';
-  document.title = `${id} · Controlink by Powertec`;
+  document.title = `${id} · Controllink by Powertec`;
   document.body.className = 'print-view a4';
   const fit = () => document.body.style.setProperty('--z', Math.min(1, (window.innerWidth - 32) / 794).toFixed(3)); fit(); window.addEventListener('resize', fit);
   document.body.innerHTML = `<div class="print-bar no-print"><button type="button" class="btn primary small" id="doPrint">Print</button><a class="btn ghost small" href="${hit ? recUrl(id) : o ? opUrl(id) : U('index.html')}">Back to the record</a><span>A4, portrait. Turn on background graphics if signatures do not show.</span></div>${sheet}`;
@@ -2738,7 +2738,7 @@ function addPrecaution(text, ref, ce){
 
 /* ---------- Site safety rules ---------- */
 function rulesPage(){
-  const hero = pageHero(crumbs('<span>Site safety rules</span>'), 'Settings', 'Site safety rules', 'The checks Controlink applies, and the clause in the site\'s own safety rules that each one comes from.');
+  const hero = pageHero(crumbs('<span>Site safety rules</span>'), 'Settings', 'Site safety rules', 'The checks Controllink applies, and the clause in the site\'s own safety rules that each one comes from.');
   const main = `<section class="block"><div class="wrap">
     <p class="notice-warn">The default clause numbers follow the DNO safety rules supplied for this demonstration. Replace them with the clause numbers in the site's own electrical safety rules. The check wording is Powertec's own and does not reproduce any published rule book.</p>
     <div class="tablebox compact"><table><thead><tr><th>Check</th><th>Site rule clause</th></tr></thead><tbody>
@@ -2770,9 +2770,9 @@ function firstAidPage(){
   shell('firstaid', hero, main);
 }
 
-/* ---------- Controlink identity, greeting, photographs and who is on ---------- */
+/* ---------- Controllink identity, greeting, photographs and who is on ---------- */
 const CTL_MARK = `<span class="ctl-mark" aria-hidden="true"><img src="mark.png" alt=""><svg class="ctl-key" viewBox="0 0 24 32"><path d="M12 2a8 8 0 0 1 4.4 14.7l2.8 13.3H4.8l2.8-13.3A8 8 0 0 1 12 2z" fill="#F2F2F2"/></svg></span>`;
-const CTL_LOCKUP = `<span class="ctl-lockup">${CTL_MARK}<span class="ctl-word">controlink</span><span class="ctl-by">by powertec</span></span>`;
+const CTL_LOCKUP = `<span class="ctl-lockup">${CTL_MARK}<span class="ctl-word">controllink</span><span class="ctl-by">by powertec</span></span>`;
 const shortName = p => String((p || {}).name || '').replace(/\s*\(placeholder\)/i, '');
 const greeting = () => { const h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'; };
 const PHOTO_KEY = 'ctl-photos-v15';
@@ -2812,7 +2812,7 @@ function presencePanel(){
     <p class="hint">Demonstration: only your own status is real. Live online and offline status needs the shared server.</p></section>`;
 }
 
-/* ---------- Import a drawing: find the Controlink legend marks and number them ----------
+/* ---------- Import a drawing: find the Controllink legend marks and number them ----------
    The legend: a hexagon marked HVI (HV point of isolation), HVE (HV earth switch) or LVI (LV point
    of isolation), with the plant and switch name written beside it as "Plant · Switch".
    Works on SVG drawings and PDF drawings exported from CAD, where the marks are stored as text.
@@ -2860,7 +2860,7 @@ async function readPdf(file){
 }
 function importPage(){
   if(!IS_SAP){ restrictedPage(); return; }
-  const hero = pageHero(crumbs(`<a href="${U('lv-schematic.html')}">Drawings</a>`, '<span>Import</span>'), 'Drawings', 'Import a drawing', 'Upload a drawing marked with the Controlink legend. The app finds every mark, gives each point a lock number and adds the drawing to the system once an SAP has checked the list.');
+  const hero = pageHero(crumbs(`<a href="${U('lv-schematic.html')}">Drawings</a>`, '<span>Import</span>'), 'Drawings', 'Import a drawing', 'Upload a drawing marked with the Controllink legend. The app finds every mark, gives each point a lock number and adds the drawing to the system once an SAP has checked the list.');
   const nextNo = sys => DATA.keys.filter(k => k.sys === sys).reduce((m, k) => Math.max(m, k.n), 0) + 1;
   const main = `<section class="block"><div class="wrap">
     <div class="fgroup"><h3>The legend</h3><ul class="legend-key"><li><i class="hx hv">HVI</i>HV point of isolation</li><li><i class="hx hv">HVE</i>HV earth switch</li><li><i class="hx lv">LVI</i>LV point of isolation</li></ul>
@@ -2937,10 +2937,10 @@ function importPage(){
 }
 /* ---------- Sign-in ---------- */
 function signInPage(){
-  document.title = 'Sign in · Controlink by Powertec';
+  document.title = 'Sign in · Controllink by Powertec';
   const grp = (label, list) => `<optgroup label="${label}">${list.map(u => `<option value="${esc(u.id)}">${esc(u.name)} · ${esc(u.id)}${u.company && u.id.startsWith('RQ') ? ` · ${esc(u.company)}` : ''}</option>`).join('')}</optgroup>`;
   document.body.innerHTML = `<main class="signin"><div class="signin-card">
-    <div class="signin-flip" role="img" aria-label="Controlink by Powertec"><div class="sf-inner">
+    <div class="signin-flip" role="img" aria-label="Controllink by Powertec"><div class="sf-inner">
       <div class="sf-face sf-front"><img src="logo-stack.png" alt="" class="signin-logo"></div>
       <div class="sf-face sf-back"><div class="ctl-intro static">${CTL_LOCKUP}</div></div>
     </div></div>
@@ -3009,7 +3009,7 @@ const canEditTool = t => STAFF || (ROLE === 'requester' && (!t || t.company === 
 const qrSvg = text => typeof window.QRGen === 'function' ? window.QRGen(text) : '';
 function stickerHtml(t){
   const c = TOOL_CATS[t.cat];
-  return `<div class="tsticker"><div class="tst-qr">${qrSvg(toolAbs(t.id))}</div><div class="tst-txt"><b>${esc(t.id)}</b><span>${esc(t.desc)}</span><span>${esc(t.company)}</span><span>${esc(c.check)} due ${esc(fmtDate(t.due))}</span><small>Scan to check before use · Controlink</small></div></div>`;
+  return `<div class="tsticker"><div class="tst-qr">${qrSvg(toolAbs(t.id))}</div><div class="tst-txt"><b>${esc(t.id)}</b><span>${esc(t.desc)}</span><span>${esc(t.company)}</span><span>${esc(c.check)} due ${esc(fmtDate(t.due))}</span><small>Scan to check before use · Controllink</small></div></div>`;
 }
 const stickerSheet = list => `<div class="sheets"><article class="sheet tsheet"><div class="tstickers">${list.map(stickerHtml).join('')}</div></article></div>`;
 
@@ -3044,7 +3044,7 @@ function toolRow(t){
   return `<tr data-href="${toolUrl(t.id)}"><td>${toolLink(t.id)}</td><td>${chip(toolStatus(t))}</td><td>${esc(t.desc)}</td><td>${esc(c.name)}</td><td>${esc(t.company)}</td><td>${esc(c.check)}</td><td class="mono">${esc(fmtDate(t.due))}</td><td>${(t.docs || []).map(link).join(' ') || '—'}</td></tr>`;
 }
 function toolsPage(){
-  document.title = 'Work equipment · Controlink by Powertec';
+  document.title = 'Work equipment · Controllink by Powertec';
   const qs = new URLSearchParams(location.search);
   const coOpts = [...new Set([...CONTRACTORS, ...STATE.tools.map(t => t.company)])];
   const catOpts = Object.entries(TOOL_CATS).map(([k, c]) => [c.name, k]);

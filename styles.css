@@ -1251,7 +1251,7 @@ td{color:#D2D8DE}
 .dc-band img{height:clamp(140px,20vw,220px)}
 
 /* =========================================================================================
-   Version 14: Controlink. Electronic documents, signatures, sign-in, print
+   Version 14: Controllink. Electronic documents, signatures, sign-in, print
    ========================================================================================= */
 .mega .by{display:block;font-size:.32em;font-weight:500;letter-spacing:.02em;color:var(--muted);margin-top:6px}
 .rref{display:inline-block;font:600 11px var(--body);color:var(--orange-ink);background:rgba(245,130,32,.1);border-radius:3px;padding:1px 6px;margin-left:4px;white-space:nowrap;vertical-align:1px}
@@ -1355,7 +1355,7 @@ body.print-view .sheet{box-shadow:0 1px 6px rgba(0,0,0,.15);min-height:277mm}
 .sh-no b{white-space:nowrap;font-size:clamp(11px,3vw,14px)}
 
 /* =========================================================================================
-   Version 15: Controlink identity, greeting, photographs, who is on, simpler flows
+   Version 15: Controllink identity, greeting, photographs, who is on, simpler flows
    ========================================================================================= */
 .ctl-intro{display:flex;flex-direction:column;align-items:flex-start;gap:4px;margin:34px 0 0 clamp(0px,3vw,48px)}
 .ctl-lockup{display:inline-flex;align-items:center;gap:12px}
@@ -1422,7 +1422,7 @@ body.print-view .sheet{box-shadow:0 1px 6px rgba(0,0,0,.15);min-height:277mm}
 .rolebar-who b{font-weight:600}
 @media(max-width:600px){.rolebar-tag,.rolebar-who em{display:none}}
 
-/* Version 15.1: Powertec brand flips round to Controlink, greeting beneath */
+/* Version 15.1: Powertec brand flips round to Controllink, greeting beneath */
 .hero.home .flip{perspective:1400px;width:100%;display:flex;justify-content:center;margin:8px 0 0}
 .hero.home .flip-inner{position:relative;display:grid;place-items:center;transform-style:preserve-3d;animation:ctl-flip 1.1s 3.5s cubic-bezier(.45,.05,.25,1) forwards}
 .hero.home .flip-face{grid-area:1/1;-webkit-backface-visibility:hidden;backface-visibility:hidden;margin:0;display:flex;flex-direction:column;align-items:center}
@@ -1440,7 +1440,7 @@ body.print-view .sheet{box-shadow:0 1px 6px rgba(0,0,0,.15);min-height:277mm}
 .hero.home .home-presence{animation-delay:6s;margin-left:auto;margin-right:auto}
 @media(prefers-reduced-motion:reduce){.hero.home .flip-inner{animation:none}.hero.home .flip-front{display:none}.hero.home .flip-back{transform:none}.hero.home .flip-back .ctl-shackle{animation:none;stroke-dashoffset:0}}
 
-/* Version 15.2: Powertec → flip → Controlink by Powertec → flip → welcome */
+/* Version 15.2: Powertec → flip → Controllink by Powertec → flip → welcome */
 .ctl-lockup{display:inline-flex!important;flex-direction:column;align-items:center;gap:0!important}
 .ctl-mark{width:clamp(88px,22vw,118px)!important;height:auto}
 .ctl-word{font:700 clamp(40px,10vw,62px)/1 Montserrat,Arial,sans-serif!important;letter-spacing:-.03em;margin-top:6px;background:linear-gradient(100deg,#FFB070,#F58220 50%,#D9621A);-webkit-background-clip:text;background-clip:text;color:transparent}
@@ -1552,7 +1552,7 @@ body.print-view.a4 .print-bar{max-width:none}
   .a4pages{padding:0}
 }
 
-/* 16 Front page: Powertec → turn → Controlink → turn → welcome. A flat 2D turn (scaleX), so nothing is
+/* 16 Front page: Powertec → turn → Controllink → turn → welcome. A flat 2D turn (scaleX), so nothing is
    mirrored or skewed on any browser. The full sequence plays once per visit; afterwards the welcome shows at once. */
 .hero.home{min-height:100svh;display:flex;align-items:center;padding-top:calc(96px + env(safe-area-inset-top,0px));padding-bottom:48px}
 .hero.home .wrap{display:block!important}
@@ -1725,7 +1725,7 @@ details.panel.action>summary{display:inline-block;width:auto;list-style:none;cur
 .launch-grid.three{grid-template-columns:repeat(3,minmax(0,1fr))}
 @media(max-width:960px){.launch-grid.three{grid-template-columns:1fr}}
 
-/* Sign-in: Powertec logo spins round to reveal Controlink */
+/* Sign-in: Powertec logo spins round to reveal Controllink */
 .signin-flip{perspective:1400px;display:flex;justify-content:center;margin:4px 0 6px}
 .signin-flip .sf-inner{display:grid;place-items:center;transform-style:preserve-3d;animation:sf-spin 1.1s 1.6s cubic-bezier(.45,.05,.25,1) forwards}
 .signin-flip .sf-face{grid-area:1/1;display:flex;flex-direction:column;align-items:center;-webkit-backface-visibility:hidden;backface-visibility:hidden}

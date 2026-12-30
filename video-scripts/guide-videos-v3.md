@@ -1,8 +1,8 @@
-# Controlink guide videos – captions and scenes (v3)
+# Controllink guide videos – captions and scenes (v3)
 
 Dec 30, 2026 · @Michael Murphy
 
-Version 3 matches Controlink Version 16: the app drafts the safety document from the request and its drawing selection, builds the switching programme, and an SAP must verify it before issue. Work equipment is named at request stage. The videos are narrated, with the narration also shown as captions. Each line is one caption; the scene title shows at the top of the screen.
+Version 3 matches Controllink Version 16: the app drafts the safety document from the request and its drawing selection, builds the switching programme, and an SAP must verify it before issue. Work equipment is named at request stage. The videos are narrated, with the narration also shown as captions. Each line is one caption; the scene title shows at the top of the screen.
 
 | Video | Title | Length | Page |
 | --- | --- | --- | --- |
@@ -18,7 +18,7 @@ Follows one invented job from the cabinets and drawings, through the app, to can
 
 **1. Introduction** (0:00)
 
-- Controlink by Powertec. Video 1, site set up demo.
+- Controllink by Powertec. Video 1, site set up demo.
 - This video follows one job through the site controls: the cabinets, the locks, the lock boxes, the drawings and the documents.
 - Video 2 shows the same job in the app, step by step.
 
@@ -131,7 +131,7 @@ The same job in the app, from sign-in to cancellation.
 
 **1. Introduction** (0:00)
 
-- Controlink by Powertec. Video 2, app system and process.
+- Controllink by Powertec. Video 2, app system and process.
 - This video shows how to use the app, from the morning meeting to cancelling a safety document.
 - Every job follows the same chain: the daily programme, a request, review, the drafted document and switching programme, issue, clearance and cancellation.
 
@@ -235,7 +235,7 @@ Work equipment from request to amendment, the live HV/LV network, and the planne
 
 **1. Introduction** (0:00)
 
-- Controlink by Powertec. Video 3, equipment, live network and the full system.
+- Controllink by Powertec. Video 3, equipment, live network and the full system.
 - This video covers the work equipment register, equipment on requests and documents, the live HV and LV network, and where the system is going.
 
 **2. The work equipment register** (0:17)
@@ -293,5 +293,5 @@ Work equipment from request to amendment, the live HV/LV network, and the planne
 
 **11. Close** (3:21)
 
-- Controlink by Powertec. Control and visibility for every isolation on site.
+- Controllink by Powertec. Control and visibility for every isolation on site.
 - The app is a record, not proof of safe isolation. Always follow the site electrical safety rules.
