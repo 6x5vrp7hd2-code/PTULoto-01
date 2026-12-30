@@ -1721,3 +1721,6 @@ details.panel.action>summary{display:inline-block;width:auto;list-style:none;cur
 .sp-note{margin:4px 0 0}
 .tools-list{margin:0;padding-left:18px}
 .tools-list li{margin:2px 0}
+
+.launch-grid.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:960px){.launch-grid.three{grid-template-columns:1fr}}
