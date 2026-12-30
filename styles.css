@@ -1724,3 +1724,15 @@ details.panel.action>summary{display:inline-block;width:auto;list-style:none;cur
 
 .launch-grid.three{grid-template-columns:repeat(3,minmax(0,1fr))}
 @media(max-width:960px){.launch-grid.three{grid-template-columns:1fr}}
+
+/* Sign-in: Powertec logo spins round to reveal Controlink */
+.signin-flip{perspective:1400px;display:flex;justify-content:center;margin:4px 0 6px}
+.signin-flip .sf-inner{display:grid;place-items:center;transform-style:preserve-3d;animation:sf-spin 1.1s 1.6s cubic-bezier(.45,.05,.25,1) forwards}
+.signin-flip .sf-face{grid-area:1/1;display:flex;flex-direction:column;align-items:center;-webkit-backface-visibility:hidden;backface-visibility:hidden}
+.signin-flip .sf-front{opacity:0;animation:pt-brand-reveal .8s .2s ease-out forwards}
+.signin-flip .sf-front .signin-logo{width:170px}
+.signin-flip .sf-back{transform:rotateY(180deg)}
+.signin-flip .sf-back .ctl-intro{margin:0;align-items:center}
+.signin-flip .sf-back .ctl-lockup,.signin-flip .sf-back .ctl-lockup *{opacity:1!important;animation:none!important}
+@keyframes sf-spin{to{transform:rotateY(180deg)}}
+@media(prefers-reduced-motion:reduce){.signin-flip .sf-inner{animation:none}.signin-flip .sf-front{display:none}.signin-flip .sf-back{transform:none}}

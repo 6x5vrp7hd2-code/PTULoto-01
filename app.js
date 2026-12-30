@@ -274,7 +274,7 @@ function shell(page, heroHtml, mainHtml){
       <div class="foot-col"><h3>Safety documents</h3><a href="${U('hvptw.html')}">HV permit to work</a><a href="${U('lvptw.html')}">LV permit to work</a><a href="${U('sft.html')}">Sanction for test</a><a href="${U('loa.html')}">Limitation of access</a><a href="${U('precautions.html')}">Additional precautions</a></div>
       <div class="foot-col"><h3>Resources</h3><a href="${U('lv-schematic.html')}">Drawings</a><a href="${U('expired.html')}">Expired documents</a><a href="${U('procedure.html')}">Procedure</a><a href="${U('guide.html')}">System process &amp; application</a><a href="${U('guide-demo-video.html')}">Video 1 · Site set up</a><a href="${U('guide-app-video.html')}">Video 2 · App system &amp; process</a><a href="${U('guide-equipment-video.html')}">Video 3 · Equipment &amp; live network</a><a href="${U('rules.html')}">Site safety rules</a><a href="${U('firstaid.html')}">First aid</a><a href="${U('security.html')}">Cybersecurity &amp; information assurance</a></div>`}
     </div>
-    <p class="foot-legal">© 2012 Powertec Utilities Ltd. Registered in England &amp; Wales, company no. 08197024. Controlink by Powertec, Version 16. Records require site verification before operational use.</p>
+    <p class="foot-legal">© 2012 Powertec Utilities Ltd. Registered in England &amp; Wales, company no. 08197024. Controlink by Powertec, Version 16.1. Records require site verification before operational use.</p>
   </div></footer>${roleBar()}`;
   wireRoleBar();
   const back = document.getElementById('pageBack');
@@ -2940,8 +2940,10 @@ function signInPage(){
   document.title = 'Sign in · Controlink by Powertec';
   const grp = (label, list) => `<optgroup label="${label}">${list.map(u => `<option value="${esc(u.id)}">${esc(u.name)} · ${esc(u.id)}${u.company && u.id.startsWith('RQ') ? ` · ${esc(u.company)}` : ''}</option>`).join('')}</optgroup>`;
   document.body.innerHTML = `<main class="signin"><div class="signin-card">
-    <img src="logo-stack.png" alt="Powertec" class="signin-logo">
-    <div class="ctl-intro static">${CTL_LOCKUP}</div>
+    <div class="signin-flip" role="img" aria-label="Controlink by Powertec"><div class="sf-inner">
+      <div class="sf-face sf-front"><img src="logo-stack.png" alt="" class="signin-logo"></div>
+      <div class="sf-face sf-back"><div class="ctl-intro static">${CTL_LOCKUP}</div></div>
+    </div></div>
     <p>Sign in with your own number and PIN.</p>
     <form id="sform" novalidate>
       <label class="f"><span>Person</span><select id="s-user"><option value="">Choose your name</option>
