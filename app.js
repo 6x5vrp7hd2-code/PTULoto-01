@@ -274,7 +274,7 @@ function shell(page, heroHtml, mainHtml){
       <div class="foot-col"><h3>Safety documents</h3><a href="${U('hvptw.html')}">HV permit to work</a><a href="${U('lvptw.html')}">LV permit to work</a><a href="${U('sft.html')}">Sanction for test</a><a href="${U('loa.html')}">Limitation of access</a><a href="${U('precautions.html')}">Additional precautions</a></div>
       <div class="foot-col"><h3>Resources</h3><a href="${U('lv-schematic.html')}">Drawings</a><a href="${U('expired.html')}">Expired documents</a><a href="${U('procedure.html')}">Procedure</a><a href="${U('guide.html')}">System process &amp; application</a><a href="${U('guide-demo-video.html')}">Video 1 · Site set up</a><a href="${U('guide-app-video.html')}">Video 2 · App system &amp; process</a><a href="${U('rules.html')}">Site safety rules</a><a href="${U('firstaid.html')}">First aid</a><a href="${U('security.html')}">Cybersecurity &amp; information assurance</a></div>`}
     </div>
-    <p class="foot-legal">© 2012 Powertec Utilities Ltd. Registered in England &amp; Wales, company no. 08197024. Controlink by Powertec, Version 15. Records require site verification before operational use.</p>
+    <p class="foot-legal">© 2012 Powertec Utilities Ltd. Registered in England &amp; Wales, company no. 08197024. Controlink by Powertec, Version 16. Records require site verification before operational use.</p>
   </div></footer>${roleBar()}`;
   wireRoleBar();
   const back = document.getElementById('pageBack');
@@ -1116,7 +1116,8 @@ function newDoc(){
           <div class="addrow"><select id="f-plant-lv"></select><button type="button" class="btn ghost small" data-open="lv">Drawing</button></div></div>
         <label class="f"><span>Lockout box * <small>Every key goes into this box, locked with its own red lock of the same number.</small></span><select id="f-box"></select></label>
         <div class="f wide sugg-box" id="reqPoi" hidden></div>
-        <div class="f wide"><span>Points of isolation selected <small>Select from the requested points above, or tap lock numbers on the drawing.</small></span><div id="poiTable"></div></div>
+        <div class="f wide"><span>Points of isolation selected <small>Filled in from the drawing selection on the request. Remove any not needed, or tap lock numbers on the drawing to add more.</small></span><div id="poiTable"></div></div>
+        <p class="notice-info wide sp-note">When this document is saved, a switching programme is built from these points of isolation and earths. An SAP must verify it before the document can be issued.</p>
       </div></div>
       <div class="fgroup" data-step="2" id="cmeGroup" hidden><h3>Circuit main earths</h3><div class="fgrid">
         <div class="f wide"><span>Circuit main earths selected <small>Choose the plant above, then tap earth switch lock numbers on the drawing.</small></span>
@@ -1249,6 +1250,11 @@ function newDoc(){
         if(r.doc === 'SFT'){ const kinds = [...new Set(r.equip.map(id => EQUIP.get(id).sys))]; $('f-sys').value = kinds.length > 1 ? 'HV,LV' : kinds[0]; showSys(); }
         r.equip.forEach(id => { const x2 = id.match(/^XFM02-C\d-(\d)$/), name = x2 ? `UMS1${x2[1]}` : eqName(id).replace(/ XFM01$/, ' UPM'), p = PLANTS.find(x => x.name === name || `LV|${x.key}` === id); if(p) $(`f-plant-${p.sys.toLowerCase()}`).value = p.key; });
       }
+      const q = reqZone();
+      if(q){ const sl = sysList(), ok = id => { const k = find(id).r; return !k.doc && k.status !== 'Out of service' && sl.includes(k.sys); };
+        q.z.poi.filter(id => ok(id) && !poi.includes(id)).forEach(id => poi.push(id));
+        if(cmeOn()) q.z.cme.filter(id => ok(id) && !cme.includes(id)).forEach(id => cme.push(id)); }
+      if(r.doc !== 'LOA' && !$('f-box').value){ const fb = [...$('f-box').options].find(o => o.value && !o.disabled); if(fb) $('f-box').value = fb.value; }
       const cpOpt = [...$('f-cp').options].find(o => o.value === r.cp && !o.disabled);
       if(cpOpt){ $('f-cp').value = r.cp; $('f-cp').dispatchEvent(new Event('change')); }
     }
@@ -1363,9 +1369,9 @@ function newDoc(){
     const t = type(), r = reqById($('f-req').value), cp = cpById($('f-cp').value) || {id:''};
     const start = fromInput($('f-start').value), end = fromInput($('f-end').value);
     const plocks = t === 'LOA' ? [] : [$('f-cp').value, ...wp].filter(Boolean);
-    const base = {id, status:'Pending issue', ap:'', preparedBy:ME.id, prepared:now, issued:'', start, expiry:end, precautions:[...document.querySelectorAll('.prec:checked')].map(c => c.value), precNote:$('f-precnote').value.trim(), request:r ? r.id : '', equip:r ? [...r.equip] : [], sigs:{}};
+    const base = {id, status:'Pending issue', ap:'', preparedBy:ME.id, prepared:now, issued:'', start, expiry:end, precautions:[...document.querySelectorAll('.prec:checked')].map(c => c.value), precNote:$('f-precnote').value.trim(), request:r ? r.id : '', equip:r ? [...r.equip] : [], tools:r && r.tools ? [...r.tools] : [], sigs:{}};
     if(t === 'LOA') return {...base, area:$('f-area').value, loaType:$('f-loatype').value, access:$('f-access').value.trim(), loaWork:$('f-loawork').value.trim(), precPlant:$('f-pplant').value.trim(), precEnv:$('f-penv').value.trim(), precAccess:$('f-paccess').value.trim(), ceRecord:$('f-cerec').checked, reason:$('f-loatype').value, bounds:$('f-paccess').value.trim(), holder:cp.id, ptw:$('f-ptw').value};
-    return {...base, sys:sysList().join(' & '), work:$('f-work').value, ...(t === 'SFT' ? {test:$('f-test').value} : {}), loc:$('f-loc').value, section:$('f-section').value.trim(), poi:[...poi], cme:[...cme], keys:[...poi, ...cme], box:$('f-box').value, loa:'', cp:cp.id, plocks, xref:$('f-xref').value};
+    return {...base, sp:spDraft([...poi], [...cme], $('f-box').value, now), sys:sysList().join(' & '), work:$('f-work').value, ...(t === 'SFT' ? {test:$('f-test').value} : {}), loc:$('f-loc').value, section:$('f-section').value.trim(), poi:[...poi], cme:[...cme], keys:[...poi, ...cme], box:$('f-box').value, loa:'', cp:cp.id, plocks, xref:$('f-xref').value};
   }
   $('a4Draft').addEventListener('click', () => { const t = type(); if(!t) return; const set = {HVPTW:'hvptw', LVPTW:'lvptw', SFT:'sft', LOA:'loa'}[t]; a4Open(docSheet(buildDoc(`${t}-DRAFT`, stamp()), set), `${docTypeName(t)} · draft, not saved`); });
   $('docform').addEventListener('submit', e => {
@@ -1735,6 +1741,8 @@ function requestNewPage(){
       <div class="f wide"><span>Equipment * <small>Choose from the list so the programme check can match it. Add every item affected.</small></span>
         <div class="addrow"><select id="r-eq">${eqOptions()}</select><button type="button" class="btn ghost small" id="r-add">Add</button></div><ul class="picked" id="r-list"></ul></div>
       <label class="f wide"><span>Work activity *</span><textarea id="r-work" rows="3" maxlength="500"></textarea></label>
+      <div class="f wide"><span>Work equipment to be used * <small>From the work equipment register. Items with an expired check or in quarantine cannot be chosen.</small></span>
+        <div class="addrow"><select id="r-tool"></select><button type="button" class="btn ghost small" id="r-tadd">Add</button></div><ul class="picked" id="r-tlist"></ul></div>
       <label class="f wide"><span>RAMS reference * <small>Demo only. File upload needs secure storage in the live system.</small></span><input id="r-rams" type="text" maxlength="60" autocomplete="off"></label>
     </div></div>
     <div class="fgroup"><h3>Where the work is, on the drawing *</h3><div id="r-zone"></div></div>
@@ -1750,7 +1758,16 @@ function requestNewPage(){
   shell('requestnew', hero, main);
   const $ = id => document.getElementById(id), equip = [];
   if(ROLE === 'requester'){ $('r-company').value = MY_COMPANY; $('r-by').value = ME.name; }
-  const eqDraw = eqPicker('r-eq','r-add','r-list',equip), zone = [];
+  const eqDraw = eqPicker('r-eq','r-add','r-list',equip), zone = [], tools = [];
+  const tDraw = () => {
+    const co = $('r-company').value;
+    $('r-tool').innerHTML = opts((STATE.tools || []).filter(t => (!co || t.company === co) && !tools.includes(t.id)).map(t => [`${t.id} · ${t.desc} · ${toolStatus(t)}`, t.id, !toolUsable(t)]), co ? 'Choose an item' : 'Choose the contractor first');
+    $('r-tlist').innerHTML = tools.map(id => { const t = toolById(id); return `<li>${toolLink(id)}<span class="pl">${esc(t.desc)} · ${esc(TOOL_CATS[t.cat].check)} due ${esc(fmtDate(t.due))}${t.cert ? ` · certificate ${esc(t.cert)}` : ''}</span>${chip(toolStatus(t))}<button type="button" data-rm-tool="${esc(id)}" aria-label="Remove ${esc(id)}">×</button></li>`; }).join('');
+  };
+  $('r-company').addEventListener('change', () => { tools.length = 0; tDraw(); });
+  $('r-tadd').addEventListener('click', () => { const v = $('r-tool').value, t = toolById(v); if(t && toolUsable(t) && !tools.includes(v)){ tools.push(v); tDraw(); } });
+  $('r-tlist').addEventListener('click', e => { const b = e.target.closest('[data-rm-tool]'); if(b){ tools.splice(tools.indexOf(b.dataset.rmTool), 1); tDraw(); } });
+  tDraw();
   zoneWidget($('r-zone'), zone, (s, added) => { if(added && s.eq && !equip.includes(s.eq)){ equip.push(s.eq); eqDraw(); } });
   $('rform').addEventListener('submit', e => {
     e.preventDefault();
@@ -1758,6 +1775,8 @@ function requestNewPage(){
     need('r-company','Choose the contractor.'); need('r-by','Enter the requesting person.'); need('r-contact','Enter a phone number or email.'); need('r-cp','Choose the proposed recipient.');
     need('r-doc','Choose the document requested.'); need('r-loc','Choose the work location.'); need('r-work','Describe the work activity.'); need('r-rams','Enter the RAMS reference.');
     if(!equip.length) err.push('Add at least one item of equipment.');
+    if(!tools.length) err.push('Add the work equipment to be used.');
+    tools.map(toolById).filter(t => t && !toolUsable(t)).forEach(t => err.push(`${t.id} (${t.desc}) is ${toolStatus(t).toLowerCase()} and cannot be used.`));
     if(!zone.length) err.push('Tap the drawing where the work is.');
     const start = fromInput($('r-start').value), end = fromInput($('r-end').value);
     if(!start || !end) err.push('Enter when the document is required from and until.');
@@ -1767,7 +1786,7 @@ function requestNewPage(){
     if(err.length){ box.innerHTML = `<b>Before submitting:</b><ul>${err.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`; box.hidden = false; box.scrollIntoView({behavior:'smooth', block:'center'}); return; }
     const yr = new Date().getFullYear(), max = STATE.requests.map(r => +r.id.split('-')[2] || 0).reduce((a,b) => Math.max(a,b), 0);
     const id = `DR-${yr}-${String(max + 1).padStart(4,'0')}`, now = stamp(), company = $('r-company').value;
-    STATE.requests.unshift({id, status:'New', doc:$('r-doc').value, company, by:$('r-by').value.trim(), contact:$('r-contact').value.trim(), equip:[...equip], location:$('r-loc').value, work:$('r-work').value.trim(), rams:$('r-rams').value.trim(), cp:$('r-cp').value, start, end, notes:$('r-notes').value.trim(), zone:[...zone], comment:'', reply:'', overrides:[], docId:'', created:now, log:[[now, company, 'Request submitted']]});
+    STATE.requests.unshift({id, status:'New', doc:$('r-doc').value, company, by:$('r-by').value.trim(), contact:$('r-contact').value.trim(), equip:[...equip], location:$('r-loc').value, work:$('r-work').value.trim(), rams:$('r-rams').value.trim(), tools:[...tools], cp:$('r-cp').value, start, end, notes:$('r-notes').value.trim(), zone:[...zone], comment:'', reply:'', overrides:[], docId:'', created:now, log:[[now, company, 'Request submitted']]});
     if(!saveState()){ box.innerHTML = '<b>Could not save.</b> This browser is blocking storage, for example in a private window.'; box.hidden = false; return; }
     location.href = reqUrl(id) + '&created=1';
   });
@@ -1837,7 +1856,7 @@ function requestRecPage(){
     <div class="rec-head"><div><div class="rec-id">${esc(r.id)}</div><h1 style="font-size:clamp(28px,4.4vw,46px)">${esc(r.work)}</h1></div>${chip(r.status)}</div>
     ${qs.get('created') ? `<p class="saved">${esc(r.id)} submitted to the AP office. This does not permit any work.</p>` : ''}
   </div></section>`;
-  const body = fields([['Reference',mono(r.id)],['Status',chip(r.status)],['Document requested',esc(docTypeName(r.doc))],['Contractor',esc(r.company)],['Requested by',esc(r.by)],['Contact',esc(r.contact)],['Equipment',r.equip.map(eqLink).join('<br>'),1],['Work location',esc(r.location)],['RAMS reference',r.rams ? mono(r.rams) : '<span class="missing-contact">Not provided</span>'],['Work activity',esc(r.work),1],['Proposed recipient',STAFF ? cpLink(r.cp) : esc((cpById(r.cp) || {name:r.cp}).name)],['Submitted',mono(r.created)],['Required from',mono(r.start)],['Required until',mono(r.end)],...(r.notes ? [['Notes',esc(r.notes),1]] : []),...(r.comment ? [['AP office comment',esc(r.comment),1]] : []),...(r.reply ? [['Contractor reply',esc(r.reply),1]] : [])]);
+  const body = fields([['Reference',mono(r.id)],['Status',chip(r.status)],['Document requested',esc(docTypeName(r.doc))],['Contractor',esc(r.company)],['Requested by',esc(r.by)],['Contact',esc(r.contact)],['Equipment',r.equip.map(eqLink).join('<br>'),1],['Work location',esc(r.location)],['Work equipment',toolsField(r.tools),1],['RAMS reference',r.rams ? mono(r.rams) : '<span class="missing-contact">Not provided</span>'],['Work activity',esc(r.work),1],['Proposed recipient',STAFF ? cpLink(r.cp) : esc((cpById(r.cp) || {name:r.cp}).name)],['Submitted',mono(r.created)],['Required from',mono(r.start)],['Required until',mono(r.end)],...(r.notes ? [['Notes',esc(r.notes),1]] : []),...(r.comment ? [['AP office comment',esc(r.comment),1]] : []),...(r.reply ? [['Contractor reply',esc(r.reply),1]] : [])]);
   let side = chainPanel(r);
   if(STAFF) side += (open ? checkPanel(r, chk) : '') + (open ? reviewPanel(r, chk) : '');
   const sigs = hard.map(i => i.sig);
@@ -2229,6 +2248,7 @@ function docSheet(r, set){
     <p class="sh-stmt">This ${DOC_TITLE[set]} is cancelled by <b>${esc(S.cancel ? S.cancel.name : r.cancelledBy ? personName(r.cancelledBy) : '')}</b></p>
     ${signRow(S.cancel, 'Signed')}
     ${!loa && r.ceInformed ? `<p class="sh-ce">Control Engineer informed of the cancellation.</p>` : ''}
+    ${set !== 'loa' ? spSheet(r) : ''}
     ${equipSheet(r)}
     ${(r.transfers || []).length ? `<h5>Transfers</h5><ul class="sh-prec">${r.transfers.map(t => `<li>${esc(shortStampFull(t.at))}: from ${esc(personName(t.from))} to ${esc(personName(t.to))} by ${esc(personName(t.by))}</li>`).join('')}</ul>` : ''}
     ${(r.suspensions || []).length ? `<h5>Suspensions</h5><ul class="sh-prec">${r.suspensions.map(t => `<li>${esc(shortStampFull(t.at))}: ${esc(t.action)} by ${esc(personName(t.by))}${t.reason ? ` · ${esc(t.reason)}` : ''}</li>`).join('')}</ul>` : ''}
@@ -2238,6 +2258,74 @@ function docSheet(r, set){
   return `<div class="sheets"><article class="sheet">${head(1)}${dur}<h4>1. Issue</h4>${p1}${foot(1)}</article><article class="sheet">${head(2)}${p2}${foot(2)}</article></div>`;
 }
 const shortStampFull = s => s ? `${fmtDate(s)} ${String(s).slice(11)}` : '—';
+
+/* ---------- Switching programme ----------
+   Built automatically from the document's points of isolation and earths. It cannot be used,
+   and the document cannot be issued, until an SAP has checked it and signed it as verified. */
+function spStep(id, kind){
+  const hit = find(id); if(!hit) return {kind, lock:id, text:`Safety lock ${id}`};
+  const k = hit.r, m = k.meta || {}, hv = k.sys === 'HV';
+  if(kind === 'earth') return {kind, lock:id, text:`${k.board}: close the earth switch (${k.point}). Fit safety lock ${id} and a danger notice.`};
+  const act = hv ? (/^VCB/.test(m.sw || '') || /circuit breaker/i.test(k.point) ? 'open the circuit breaker and rack it to the isolated position' : 'open the switch') : 'open and lock off';
+  return {kind, lock:id, text:`${k.board}: ${act} (${k.point}). Fit safety lock ${id} and a caution notice.`};
+}
+function spDraft(poi, cme, box, now){
+  const steps = [...(poi || []).map(id => spStep(id, 'iso')),
+    {kind:'prove', text:(cme || []).length ? 'Prove dead at every point where earths are to be applied, using an approved voltage indicator proved on a known source before and after use.' : 'Prove dead at the point of work, using an approved voltage indicator proved on a known source before and after use.'},
+    ...(cme || []).map(id => spStep(id, 'earth')),
+    {kind:'box', text:`Place the key of every safety lock above in lockout box ${box || '(not chosen)'} and lock it with red box lock ${box || ''}.`}];
+  return {steps, state:'Draft', builtAt:now || '', builtBy:ME ? ME.id : ''};
+}
+const spOf = r => r.sp || spDraft(r.poi, r.cme, r.box, '');
+function toolsField(ids){
+  if(!ids || !ids.length) return '<span class="missing-contact">None listed</span>';
+  return `<ul class="tools-list">${ids.map(id => { const t = toolById(id); return t ? `<li>${toolLink(id)} ${esc(t.desc)} · ${esc(t.company)} · ${esc(TOOL_CATS[t.cat].check)} due ${esc(fmtDate(t.due))}${t.cert ? ` · certificate ${mono(t.cert)}` : ''} ${chip(toolStatus(t))}</li>` : `<li>${esc(id)} · not on the register</li>`; }).join('')}</ul>`;
+}
+function switchingPanel(r, set){
+  if(set === 'loa' || !(r.poi || []).length) return '';
+  const sp = spOf(r), ver = sp.state === 'Verified', pend = r.status === 'Pending issue', edit = pend && !ver && IS_SAP;
+  const rows = sp.steps.map((s, i) => `<li class="sp-${s.kind}"><b>${i + 1}</b><span>${esc(s.text)}</span>${edit && (s.kind === 'iso' || s.kind === 'earth') ? `<span class="sp-move"><button type="button" class="btn ghost small" data-spmv="${i}:-1" aria-label="Move step ${i + 1} up">↑</button><button type="button" class="btn ghost small" data-spmv="${i}:1" aria-label="Move step ${i + 1} down">↓</button></span>` : ''}</li>`).join('');
+  const state = ver ? `<p class="saved">Verified by ${esc(personName(sp.verifiedBy))} (SAP) at ${esc(shortStampFull(sp.verifiedAt))}.${sp.note ? ` ${esc(sp.note)}` : ''}</p>`
+    : sp.state === 'Returned' ? `<div class="notice-warn"><b>Returned by ${esc(personName(sp.returnedBy))}:</b> ${esc(sp.note || '')}</div>`
+    : `<p class="notice-warn"><b>Not verified.</b> Built automatically from the points of isolation and earths. It must be checked and verified by an SAP before this document can be issued.</p>`;
+  const verify = edit ? `<h4 class="subhead">SAP verification</h4>
+    <ul class="checks cancel-checks">${['Every point of supply is included, including voltage and auxiliary transformers and any back-feed','The switching order is correct for this system','Earths are applied at the correct points, and only after proving dead','Every safety lock number matches the switch label and the drawing'].map(t => `<li><label><input type="checkbox" class="spchk"><span>${esc(t)}</span></label></li>`).join('')}</ul>
+    <label class="f"><span>Note <small>Required to return it to the AP office</small></span><textarea id="spNote" rows="2" maxlength="300"></textarea></label>
+    ${sigHtml('sp', 'Verifying SAP', ME.name)}<p class="errors" id="spErr" hidden></p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap"><button type="button" class="btn primary small" id="spVerify">Verify switching programme</button><button type="button" class="btn ghost small" id="spReturn">Return to AP office</button></div>`
+    : pend && !ver ? `<p class="hint">Awaiting verification by an SAP.</p>${sp.state === 'Returned' && STAFF ? '<button type="button" class="btn ghost small" id="spRebuild">Rebuild from the current points</button>' : ''}` : '';
+  return `<div class="panel action" id="spPanel"><h3>Switching programme</h3>${state}<ol class="sp-steps">${rows}</ol>${verify}</div>`;
+}
+function wireSwitching(r, set){
+  const panel = document.getElementById('spPanel'); if(!panel) return;
+  const sp = spOf(r), save = (set2, lines) => { addEvent({op:'update', id:r.id, at:stamp(), ...set2, lines}); location.replace(recUrl(r.id)); };
+  panel.querySelectorAll('[data-spmv]').forEach(b => b.addEventListener('click', () => {
+    const [i, d] = b.dataset.spmv.split(':').map(Number), j = i + d, st = [...sp.steps];
+    if(!st[j] || st[j].kind !== st[i].kind) return;
+    [st[i], st[j]] = [st[j], st[i]];
+    save({set:{sp:{...sp, steps:st, state:'Draft'}}}, [`Switching programme order changed by ${ME.name}: step ${i + 1} moved ${d < 0 ? 'up' : 'down'}`]);
+  }));
+  const rb = document.getElementById('spRebuild');
+  if(rb) rb.addEventListener('click', () => save({set:{sp:spDraft(r.poi, r.cme, r.box, stamp())}}, [`Switching programme rebuilt by ${ME.name}`]));
+  const go = document.getElementById('spVerify'); if(!go) return;
+  const pads = wireSigs(panel), err = document.getElementById('spErr'), fail = m => { err.textContent = m; err.hidden = false; };
+  go.addEventListener('click', () => {
+    if(![...panel.querySelectorAll('.spchk')].every(c => c.checked)) return fail('Tick every check before verifying.');
+    const img = pads.sp(); if(!img) return fail('Sign to verify the switching programme.');
+    const now = stamp(), note = document.getElementById('spNote').value.trim();
+    save({set:{sp:{...sp, state:'Verified', verifiedBy:ME.id, verifiedAt:now, note}}, sig:{sp:mySig(img)}}, [`Switching programme verified by ${ME.name} (SAP)`]);
+  });
+  document.getElementById('spReturn').addEventListener('click', () => {
+    const note = document.getElementById('spNote').value.trim(); if(!note) return fail('Enter why it is being returned.');
+    save({set:{sp:{...sp, state:'Returned', returnedBy:ME.id, returnedAt:stamp(), note}}}, [`Switching programme returned to the AP office by ${ME.name}: ${note}`]);
+  });
+}
+function spSheet(r){
+  if(!(r.poi || []).length) return '';
+  const sp = spOf(r), S = r.sigs || {};
+  return `<h5>Switching programme</h5><ol class="sh-prec">${sp.steps.map(s => `<li>${esc(s.text)}</li>`).join('')}</ol>
+    ${sp.state === 'Verified' ? signRow(S.sp || {name:personName(sp.verifiedBy), role:'SAP', at:sp.verifiedAt}, 'Verified by (SAP)') : '<p class="sh-ce">Switching programme not yet verified by an SAP.</p>'}`;
+}
 
 /* ---------- Actions on a safety document ---------- */
 const refTags = ks => { const refs = [...new Set([].concat(ks || []).map(ruleRef).filter(Boolean))]; return refs.length ? `<span class="rref">Rule ${esc(refs.join(', '))}</span>` : ''; };
@@ -2251,6 +2339,8 @@ function issuePanel(r, set){
   const cpId = recipientId(r), cp = cpById(cpId) || {};
   const expired = cp.expiry && cp.expiry < today10();
   const blocks = [];
+  if(!loa && (r.poi || []).length && spOf(r).state !== 'Verified') blocks.push('The switching programme has not been verified by an SAP.');
+  (r.tools || []).map(toolById).filter(t => t && !toolUsable(t)).forEach(t => blocks.push(`Work equipment ${toolLink(t.id)} (${esc(t.desc)}) is ${esc(toolStatus(t).toLowerCase())}. Remove it from use or record a new check.`));
   if(cp.status !== 'Active' || expired) blocks.push(`${esc(cp.name || cpId)} does not hold a current authorisation in the CP register.`);
   if(set === 'sft'){ const p = ptwsOnSameApparatus(r); if(p.length) blocks.push(`Live PTW on the same apparatus: ${p.map(d => link(d.id)).join(', ')}. Clear and cancel, or suspend, ${p.length === 1 ? 'it' : 'them'} first. ${refTag('sftPtw')}`); }
   const hv = !loa && String(r.sys || '').includes('HV');
@@ -2409,9 +2499,9 @@ function docActions(r, set){
   primary = primary.replace(/<details><summary[^>]*>[\s\S]*?<\/summary>/, '<div>').replace(/<\/details><\/div>$/, '</div></div>');
   if(!primary) primary = `<div class="panel"><h3>${st === 'Cancelled' ? 'Cancelled' : 'Next step'}</h3><p>${st === 'Cancelled' ? `Cancelled ${esc(shortStampFull(r.cancelledAt))} by ${esc(personName(r.cancelledBy))}.` : ['Live','Suspended'].includes(st) ? 'Clearance is signed by the recipient with the AP office.' : 'Nothing to do.'}</p></div>`;
   const more = (st === 'Pending issue' ? cancelPanel(r, set) : '') + suspendPanel(r, set) + transferPanel(r, set);
-  return `${amendReview(r)}${amendPanel(r)}<div class="next-step">${primary}</div>${more ? `<details class="more-actions"><summary>More actions</summary>${more}</details>` : ''}`;
+  return `${amendReview(r)}${amendPanel(r)}${switchingPanel(r, set)}<div class="next-step">${primary}</div>${more ? `<details class="more-actions"><summary>More actions</summary>${more}</details>` : ''}`;
 }
-function wireDocActions(r, set){ const lo = document.getElementById('langOpen'); if(lo) lo.addEventListener('click', () => langOpen(find(r.id).r, set)); wireIssue(r, set); wireClear(r, set); wireCancel(r, set); wireSuspend(r); wireTransfer(r, set); wireAmend(r); }
+function wireDocActions(r, set){ const lo = document.getElementById('langOpen'); if(lo) lo.addEventListener('click', () => langOpen(find(r.id).r, set)); wireSwitching(r, set); wireIssue(r, set); wireClear(r, set); wireCancel(r, set); wireSuspend(r); wireTransfer(r, set); wireAmend(r); }
 const printLink = id => `<a class="btn ghost small" href="${U('print.html')}?id=${encodeURIComponent(id)}" target="_blank" rel="noopener">Print A4</a>`;
 
 /* ---------- Isolation and energisation requests ---------- */
@@ -3130,7 +3220,7 @@ function wireAmend(r){
 function equipSheet(r){
   const ts = (r.tools || []).map(id => toolById(id) || {id, desc:'', cat:''}), am = (r.amendments || []).filter(a => a.state === 'Approved');
   if(!ts.length && !(r.ramsAdd || []).length) return '';
-  return `<h5>Work equipment added by amendment</h5><table class="sh-table"><thead><tr><th>Item</th><th>Description</th><th>Check due</th><th>Certificate</th></tr></thead><tbody>${ts.map(t => `<tr><td><b>${esc(t.id)}</b></td><td>${esc(t.desc)}</td><td>${esc(fmtDate(t.due))}</td><td>${esc(t.cert || '—')}</td></tr>`).join('')}</tbody></table>
+  return `<h5>Work equipment (from the request and approved amendments)</h5><table class="sh-table"><thead><tr><th>Item</th><th>Description</th><th>Check due</th><th>Certificate</th></tr></thead><tbody>${ts.map(t => `<tr><td><b>${esc(t.id)}</b></td><td>${esc(t.desc)}</td><td>${esc(fmtDate(t.due))}</td><td>${esc(t.cert || '—')}</td></tr>`).join('')}</tbody></table>
     ${(r.ramsAdd || []).length ? `<h5>RAMS additions</h5><ul class="sh-prec">${r.ramsAdd.map(x => `<li>${esc(x.kind)}: ${esc(x.text)} <small>(${esc(x.am)})</small></li>`).join('')}</ul>` : ''}
     ${am.map(a => `<p class="sh-ce">${esc(a.id)} approved by <b>${esc(personName(a.decBy))}</b> at ${esc(shortStampFull(a.decAt))}${a.decNote ? `: ${esc(a.decNote)}` : ''}</p>`).join('')}`;
 }

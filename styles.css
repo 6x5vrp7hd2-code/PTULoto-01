@@ -1707,3 +1707,17 @@ details.panel.action>summary{display:inline-block;width:auto;list-style:none;cur
 /* Alerts list: anchored to the bottom bar, always inside the screen */
 .nbell{position:static!important}
 .nlist{right:max(12px,env(safe-area-inset-right,0px))!important;left:auto!important;width:min(380px,calc(100vw - 24px))!important;bottom:calc(100% + 8px)!important;top:auto!important}
+
+/* Switching programme (Version 16) */
+.sp-steps{list-style:none;margin:12px 0;padding:0;display:grid;gap:6px}
+.sp-steps li{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border:1px solid rgba(255,255,255,.14);border-left-width:4px;border-radius:6px;background:rgba(255,255,255,.04);color:inherit;font-size:.92rem}
+.sp-steps li b{min-width:1.6em;opacity:.7}
+.sp-steps li span:not(.sp-move){flex:1}
+.sp-steps .sp-iso{border-left-color:#1f5fbf}
+.sp-steps .sp-earth{border-left-color:#2e7d32}
+.sp-steps .sp-prove{border-left-color:#f2b705}
+.sp-steps .sp-box{border-left-color:#c62828}
+.sp-move{display:flex;gap:4px}
+.sp-note{margin:4px 0 0}
+.tools-list{margin:0;padding-left:18px}
+.tools-list li{margin:2px 0}
