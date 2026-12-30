@@ -1,8 +1,8 @@
-# Controlink guide videos – captions and scenes (v3)
+# Controllink guide videos – captions and scenes (v3)
 
 Dec 30, 2026 · @Michael Murphy
 
-Version 3 matches Controlink Version 16: the app drafts the safety document from the request and its drawing selection, builds the switching programme, and an SAP must verify it before issue. Work equipment is named at request stage. The videos are narrated, with the narration also shown as captions. Each line is one caption; the scene title shows at the top of the screen.
+Version 3 matches Controllink Version 16: the app drafts the safety document from the request and its drawing selection, builds the switching programme, and an SAP must verify it before issue. Work equipment is named at request stage. The videos are narrated, with the narration also shown as captions. Each line is one caption; the scene title shows at the top of the screen.
 
 | Video | Title | Length | Page |
 | --- | --- | --- | --- |
